@@ -230,6 +230,16 @@ export function attachMapGestures(
   const onDown = (ev: PointerEvent) => {
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
     cancelLongPress();
+    // A primary pointer can only start once the previous gesture has ended, so
+    // anything still tracked is a leak (e.g. a release swallowed by a modal).
+    // Dropping it here keeps a phantom pointer from turning the next tap into a
+    // pinch, which used to leave the map dead until the app was reloaded.
+    if (ev.isPrimary) {
+      state.pointers.clear();
+      state.drag = null;
+      state.pinch = null;
+      container.classList.remove("is-panning");
+    }
     ev.preventDefault();
     try {
       container.setPointerCapture(ev.pointerId);
@@ -267,6 +277,18 @@ export function attachMapGestures(
         const seat = seatIdAt(drag.target, drag.x, drag.y);
         if (!seat) return;
         drag.longPressFired = true;
+        // The sheet takes the top layer under the finger, so the release never
+        // reaches this container. Forget the gesture now, otherwise its pointer
+        // stays tracked and the next tap is read as a pinch second finger.
+        try {
+          container.releasePointerCapture(ev.pointerId);
+        } catch {
+          /* ignore */
+        }
+        state.pointers.clear();
+        state.drag = null;
+        state.pinch = null;
+        container.classList.remove("is-panning");
         navigator.vibrate?.(10);
         state.onSeatTap?.(seat);
       }, LONG_PRESS_MS);

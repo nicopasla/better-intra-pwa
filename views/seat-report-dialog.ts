@@ -110,7 +110,13 @@ function componentCell(
 
 /** Opens the component-status sheet for a cluster seat. */
 export function openSeatReportDialog(options: SeatReportDialogOptions): void {
-  document.getElementById(DIALOG_ID)?.remove();
+  const previous = document.getElementById(DIALOG_ID);
+  if (previous instanceof HTMLDialogElement) {
+    // Close before removing: the sheet's own handler releases the scroll lock
+    // and the top layer, which a bare remove() would leak.
+    if (previous.open) previous.close();
+    previous.remove();
+  }
   const { seat, cluster, occupant } = options;
 
   const dialog = document.createElement("dialog");
@@ -125,6 +131,8 @@ export function openSeatReportDialog(options: SeatReportDialogOptions): void {
   let history: SeatReportEvent[] | null = null;
   let historyError = "";
   let historyToken = 0;
+  /** Whether this sheet holds the document scroll lock (released once). */
+  let scrollLocked = false;
 
   const close = () => {
     dialog.close();
@@ -391,11 +399,15 @@ export function openSeatReportDialog(options: SeatReportDialogOptions): void {
     if (ev.target === dialog) close();
   });
   dialog.addEventListener("close", () => {
-    unlockScroll();
+    if (scrollLocked) {
+      scrollLocked = false;
+      unlockScroll();
+    }
     dialog.remove();
   });
 
   document.body.appendChild(dialog);
+  scrollLocked = true;
   lockScroll();
   dialog.showModal();
   draw();
