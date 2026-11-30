@@ -8,7 +8,7 @@ export const WINDOW_STEP = 90;
 
 export type SortField = "name" | "date";
 export type SortDir = "asc" | "desc";
-export type StudentsTab = "students" | "pisciners" | "new";
+export type StudentsTab = "students" | "new";
 export type StudentsView = "grid" | "list";
 export type StudentsFilter = "none" | "blackhole" | "alumni" | "freeze";
 export type FilterKey = "blackhole" | "alumni" | "freeze";
@@ -60,16 +60,6 @@ export interface StudentsPageParams {
   poolIntake: { month: number; year: number } | null;
   poolYear: number | null;
   query: string;
-}
-
-export interface PiscineEntry {
-  year: number;
-  month: number;
-}
-
-export interface PiscinesResponse {
-  cached_at?: number;
-  data?: PiscineEntry[];
 }
 
 export interface Intake {
@@ -234,7 +224,7 @@ export function sortEntries(
   dateDir: SortDir,
 ): StudentEntry[] {
   return [...list].sort((a, b) => {
-    if (tab !== "pisciners" && sortField === "date") {
+    if (sortField === "date") {
       const at = tab === "new" ? poolTimestamp(a) : beginTimestamp(a);
       const bt = tab === "new" ? poolTimestamp(b) : beginTimestamp(b);
       const diff = bt - at;
@@ -270,13 +260,10 @@ export function poolYearOptions(
 }
 
 async function fetchEndpoint(
-  path: "students" | "pisciners",
+  path: "students",
   params: URLSearchParams,
 ): Promise<{ data?: StudentsResponse; unauthorized?: boolean } | null> {
-  if (mockMode) {
-    if (path === "students") return { data: mock.studentsPage(0) };
-    return { data: { cached_at: Date.now(), data: mock.piscinerRoster } };
-  }
+  if (mockMode) return { data: mock.studentsPage(0) };
   try {
     const session = getSession();
     if (!session) return { unauthorized: true };
@@ -330,40 +317,6 @@ export async function fetchStudentsPage(params: StudentsPageParams): Promise<{
     if (res.status === 401) return { unauthorized: true };
     if (!res.ok) return null;
     return { data: (await res.json()) as StudentsPageResponse };
-  } catch {
-    return null;
-  }
-}
-
-export async function fetchPisciners(
-  year: number,
-  month: number,
-): Promise<{
-  data?: StudentsResponse;
-  unauthorized?: boolean;
-} | null> {
-  const params = new URLSearchParams({
-    year: String(year),
-    month: String(month),
-  });
-  return fetchEndpoint("pisciners", params);
-}
-
-export async function fetchPiscines(): Promise<{
-  data?: PiscinesResponse;
-  unauthorized?: boolean;
-} | null> {
-  if (mockMode) return { data: { cached_at: Date.now(), data: mock.piscines } };
-  try {
-    const session = getSession();
-    if (!session) return { unauthorized: true };
-
-    const params = new URLSearchParams({ _: String(Date.now()) });
-
-    const res = await workerFetch(`/api/v1/piscines?${params}`);
-    if (res.status === 401) return { unauthorized: true };
-    if (!res.ok) return null;
-    return { data: (await res.json()) as PiscinesResponse };
   } catch {
     return null;
   }

@@ -5,8 +5,6 @@ import { observeTabsOverflow } from "../../lib/segmented-tabs.ts";
 import {
   INITIAL_VISIBLE_COUNT,
   WINDOW_STEP,
-  fetchPiscines,
-  fetchPisciners,
   fetchStudentsPage,
   fetchFutureStudents,
   poolIntakes,
@@ -21,7 +19,6 @@ import {
 } from "./template.ts";
 import type {
   FilterKey,
-  PiscineEntry,
   SortField,
   SortDir,
   StudentEntry,
@@ -68,7 +65,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
   let filter: StudentsFilter = "none";
   let poolIntake: { month: number; year: number } | null = null;
   let poolYear: number | null = null;
-  let selectedPiscine: { year: number; month: number } | null = null;
 
   const toggleFilter = (key: FilterKey) => {
     filter = filter === key ? "none" : key;
@@ -123,9 +119,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
   };
 
   let entries: StudentEntry[] = [];
-  let piscineList: PiscineEntry[] = [];
-  let piscineListLoading = false;
-  let piscineListLoaded = false;
   let loading = true;
   let loadingMore = false;
   let lastFetched = 0;
@@ -204,14 +197,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
     loading = true;
     authError = false;
     rerender();
-    let res: Awaited<ReturnType<typeof fetchPisciners>>;
-    if (tab === "pisciners" && selectedPiscine) {
-      res = await fetchPisciners(selectedPiscine.year, selectedPiscine.month);
-    } else if (tab === "pisciners") {
-      res = null;
-    } else {
-      res = await fetchFutureStudents();
-    }
+    const res = await fetchFutureStudents();
     if (disposed) return;
     if (res?.unauthorized) {
       entries = [];
@@ -235,28 +221,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
     rerender();
   };
 
-  const loadPiscineList = async () => {
-    if (piscineListLoaded) {
-      rerender();
-      return;
-    }
-    piscineListLoading = true;
-    rerender();
-    const res = await fetchPiscines();
-    if (disposed) return;
-    if (res?.unauthorized) {
-      piscineList = [];
-      authError = true;
-    } else if (res?.data) {
-      piscineList = res.data.data || [];
-    } else {
-      piscineList = [];
-    }
-    piscineListLoading = false;
-    piscineListLoaded = true;
-    rerender();
-  };
-
   const switchTab = async (t: StudentsTab) => {
     if (tab === t) return;
     tab = t;
@@ -265,12 +229,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
     poolIntake = null;
     poolYear = null;
     visibleCount = INITIAL_VISIBLE_COUNT;
-    if (tab === "pisciners") {
-      selectedPiscine = null;
-      rerender();
-      await loadPiscineList();
-      return;
-    }
     rerender();
     await load();
   };
@@ -304,16 +262,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
     },
     onLoadMore: () => {
       if (tab === "students") void loadStudentsPage(false);
-    },
-    onSelectPiscine: (year, month) => {
-      selectedPiscine = { year, month };
-      visibleCount = INITIAL_VISIBLE_COUNT;
-      void load();
-    },
-    onBackToPiscines: () => {
-      selectedPiscine = null;
-      visibleCount = INITIAL_VISIBLE_COUNT;
-      rerender();
     },
     onPoolIntake: (value) => {
       const intakes =
@@ -366,9 +314,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
     filter,
     poolIntake,
     poolYear,
-    piscineList,
-    piscineListLoading,
-    selectedPiscine,
     entries,
     loading,
     loadingMore,

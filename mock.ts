@@ -1106,11 +1106,6 @@ export const mock = {
       data: list.slice(start, start + 60),
     };
   },
-  piscines: [
-    { year: 2025, month: 7 },
-    { year: 2025, month: 10 },
-    { year: 2024, month: 7 },
-  ],
   future: [
     {
       login: "znew",
@@ -1129,26 +1124,6 @@ export const mock = {
       active: true,
       pool_month: "january",
       pool_year: "2027",
-    },
-  ],
-  piscinerRoster: [
-    {
-      login: "pprep",
-      displayname: "Piscine Prep",
-      image_url: catImage(33),
-      begin_at: mins(-2 * 24 * 60),
-      active: true,
-      pool_month: "july",
-      pool_year: "2025",
-    },
-    {
-      login: "qquiz",
-      displayname: "Quinn Quiz",
-      image_url: catImage(34),
-      begin_at: mins(-3 * 24 * 60),
-      active: true,
-      pool_month: "july",
-      pool_year: "2025",
     },
   ],
 };
