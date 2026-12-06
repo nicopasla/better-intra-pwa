@@ -16,7 +16,6 @@ import WALLET_SVG from "../../assets/wallet.svg?raw";
 import EVAL_SVG from "../../assets/eval.svg?raw";
 import CHECK_SVG from "../../assets/check.svg?raw";
 import FORTY_TWO_SVG from "../../assets/42_Logo.svg?raw";
-import { segmentedTabs } from "../../lib/segmented-tabs.ts";
 import { nameTip } from "../../lib/names.ts";
 import { rowSkeleton } from "../../lib/skeletons.ts";
 import {
@@ -78,24 +77,9 @@ export interface StudentsTemplateState {
   filterOptions: StudentsFilterOptions | null;
   currentYear: number;
   isMaximized: boolean;
-  tabsOverflowing: boolean;
 }
 
-export const STUDENTS_TAB_LABELS: Record<StudentsTab, string> = {
-  students: "Students",
-  new: "Future students",
-};
-
-/** Collapsed summary labels (the dropdown menu keeps the full ones). */
-const STUDENTS_TAB_SHORT: Record<StudentsTab, string> = {
-  students: "Students",
-  new: "Future",
-};
-
-const STUDENTS_TAB_ORDER: StudentsTab[] = ["students", "new"];
-
 export interface StudentsTemplateHandlers {
-  onSwitchTab: (tab: StudentsTab) => void;
   onSetSort: (field: SortField) => void;
   onToggleFilter: (key: FilterKey) => void;
   onClose: () => void;
@@ -286,7 +270,6 @@ export function renderStudentsDialogTemplate(
     activeCount,
     currentYear,
     isMaximized,
-    tabsOverflowing,
   } = state;
   const isPaged = tab === "students";
 
@@ -910,17 +893,6 @@ export function renderStudentsBottomBar(
             : ""}
         </div>
         <div class="flex items-center gap-1">
-          ${segmentedTabs({
-            tabs: STUDENTS_TAB_ORDER.map((t) => ({
-              id: t,
-              label: STUDENTS_TAB_LABELS[t],
-              shortLabel: STUDENTS_TAB_SHORT[t],
-            })),
-            active: tab,
-            overflowing: state.tabsOverflowing,
-            asDropdown: true,
-            onSwitch: handlers.onSwitchTab,
-          })}
           <input
             class="input input-sm min-w-0 flex-1"
             style="height:2rem"

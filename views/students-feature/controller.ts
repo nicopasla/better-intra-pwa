@@ -1,7 +1,6 @@
 import type { TemplateResult } from "lit-html";
 import { loginUrl } from "../../api.ts";
 import { navigateToUser } from "../../shell.ts";
-import { observeTabsOverflow } from "../../lib/segmented-tabs.ts";
 import {
   INITIAL_VISIBLE_COUNT,
   WINDOW_STEP,
@@ -11,7 +10,6 @@ import {
   sortEntries,
 } from "./data.ts";
 import {
-  STUDENTS_TAB_LABELS,
   renderStudentsBottomBar,
   renderStudentsDialogTemplate,
   StudentsTemplateHandlers,
@@ -32,7 +30,6 @@ let pendingView: TemplateResult | null = null;
 let pendingBottomBar: TemplateResult | null = null;
 let initialized = false;
 let sentinelObserver: IntersectionObserver | null = null;
-let tabsResizeObserver: ResizeObserver | null = null;
 let syncObserversFn: (() => void) | null = null;
 
 export function getStudentsView(): TemplateResult | null {
@@ -131,7 +128,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
   let filterOptions: StudentsFilterOptions | null = null;
   let searchTimeout: number | null = null;
   let isMaximized = false;
-  let tabsOverflowing = false;
   let disposed = false;
 
   const loadStudentsPage = async (reset: boolean) => {
@@ -221,26 +217,11 @@ export function initStudentsFeature(onUpdate: () => void): void {
     rerender();
   };
 
-  const switchTab = async (t: StudentsTab) => {
-    if (tab === t) return;
-    tab = t;
-    query = "";
-    filter = "none";
-    poolIntake = null;
-    poolYear = null;
-    visibleCount = INITIAL_VISIBLE_COUNT;
-    rerender();
-    await load();
-  };
-
   const openRow = (login: string) => {
     navigateToUser(login);
   };
 
   const handlers: StudentsTemplateHandlers = {
-    onSwitchTab: (t) => {
-      void switchTab(t);
-    },
     onSetSort: setSort,
     onToggleFilter: toggleFilter,
     onClose: () => {},
@@ -327,7 +308,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
     filterOptions,
     currentYear,
     isMaximized,
-    tabsOverflowing,
   });
 
   const syncObservers = () => {
@@ -354,20 +334,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
       );
       sentinelObserver.observe(sentinel);
     }
-
-    if (tabsResizeObserver) {
-      tabsResizeObserver.disconnect();
-      tabsResizeObserver = null;
-    }
-    tabsResizeObserver = observeTabsOverflow(
-      ".ft-subtabs .segmented-tabs-host",
-      Object.values(STUDENTS_TAB_LABELS),
-      (overflowing) => {
-        if (overflowing === tabsOverflowing) return;
-        tabsOverflowing = overflowing;
-        rerender();
-      },
-    );
   };
 
   const rerender = () => {
