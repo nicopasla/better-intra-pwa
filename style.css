@@ -256,6 +256,13 @@ body {
   flex-direction: column;
 }
 
+/* The shell's fixed bottom group (dock + sub-tab bars) is lifted above the
+   iOS keyboard, tracked by lib/keyboard.ts, so a focused search input in a
+   sub-tab bar stays visible instead of hiding behind the keyboard. */
+#ft-bottom {
+  bottom: var(--kbd-h, 0px);
+}
+
 /* The shell renders the dock (and any sub-tab bar) inside a single
    `position: fixed` bottom group, so the dock itself stays in flow. Unlayered,
    so it beats daisyUI's layered `position: fixed`. */

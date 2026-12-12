@@ -1180,24 +1180,9 @@ function renderWidgetUI(): void {
   pendingBottomBar = renderFriendsBottomBar(_state);
 }
 
-/** Lift the floating actions above the on-screen keyboard (iOS visual viewport). */
-function initKeyboardOffset(): void {
-  const vv = window.visualViewport;
-  if (!vv) return;
-  const update = () => {
-    const kbd = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    document.documentElement.style.setProperty("--kbd-h", `${kbd}px`);
-  };
-  vv.addEventListener("resize", update);
-  vv.addEventListener("scroll", update);
-  update();
-}
-
 export async function initFriendsFeature(onUpdate: () => void): Promise<void> {
   if (initialized) return;
   initialized = true;
-
-  initKeyboardOffset();
 
   const storedSort = localStorage.getItem("FRIENDS_SORT_MODE");
   const sortBy: SortMode = SORT_MODES.includes(storedSort as SortMode)

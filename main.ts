@@ -10,6 +10,7 @@ import {
 } from "./api.ts";
 import { initTheme, syncThemeFromCloud } from "./theme.ts";
 import { initAccent } from "./lib/accent.ts";
+import { initKeyboardInset } from "./lib/keyboard.ts";
 import {
   badgeUrlFor,
   initCampusBadges,
@@ -546,6 +547,7 @@ async function boot(): Promise<void> {
   void registerServiceWorker();
   initTheme();
   initAccent();
+  initKeyboardInset();
   initCampusBadges();
   initConnectivityIndicator();
   initInstall();

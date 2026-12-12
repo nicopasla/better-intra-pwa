@@ -132,9 +132,14 @@ export function initStudentsFeature(onUpdate: () => void): void {
 
   const loadStudentsPage = async (reset: boolean) => {
     if (reset) {
-      loading = true;
+      // Keep the current list while a search/sort/filter request runs: swapping
+      // it for the skeleton collapses the scroll area, and on iOS that drops the
+      // visual viewport so the focused search input slides behind the keyboard.
       authError = false;
-      rerender();
+      if (entries.length === 0) {
+        loading = true;
+        rerender();
+      }
     } else {
       if (loadingMore || entries.length >= filteredTotal) return;
       loadingMore = true;
@@ -170,12 +175,16 @@ export function initStudentsFeature(onUpdate: () => void): void {
       lastFetched = res.data.cached_at || 0;
       if (reset) visibleCount = INITIAL_VISIBLE_COUNT;
     } else if (reset) {
-      entries = [];
-      lastFetched = 0;
-      baseTotal = 0;
-      filteredTotal = 0;
-      activeCount = 0;
-      filterOptions = null;
+      // A failed refresh keeps the current results (and list height) instead of
+      // blanking the view while the search input is focused.
+      if (entries.length === 0) {
+        entries = [];
+        lastFetched = 0;
+        baseTotal = 0;
+        filteredTotal = 0;
+        activeCount = 0;
+        filterOptions = null;
+      }
     } else {
       filteredTotal = entries.length;
     }
