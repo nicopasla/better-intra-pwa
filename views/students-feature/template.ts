@@ -12,8 +12,6 @@ import CAL_UP_SVG from "../../assets/calendar-arrow-up.svg?raw";
 import FILTER_SVG from "../../assets/filter.svg?raw";
 import USER_SVG from "../../assets/user.svg?raw";
 import STAR_SVG from "../../assets/star-lucide.svg?raw";
-import WALLET_SVG from "../../assets/wallet.svg?raw";
-import EVAL_SVG from "../../assets/eval.svg?raw";
 import CHECK_SVG from "../../assets/check.svg?raw";
 import USER_CHECK_FILL_SVG from "../../assets/user-check-fill.svg?raw";
 import FORTY_TWO_SVG from "../../assets/42_Logo.svg?raw";
@@ -450,30 +448,10 @@ export function renderStudentsDialogTemplate(
         </span>`
       : "";
 
-  const renderEvalBadge = (r: StudentEntry) =>
-    isPaged && typeof r.correction_point === "number"
-      ? html`<span class="eval-badge" data-tip="Evaluation points">
-          ${unsafeHTML(EVAL_SVG.replace("<svg", '<svg width="14" height="14"'))}
-          ${r.correction_point}
-        </span>`
-      : "";
-
-  const renderWalletBadge = (r: StudentEntry) =>
-    isPaged && typeof r.wallet === "number"
-      ? html`<span class="wallet-badge" data-tip="Wallet">
-          ${unsafeHTML(
-            WALLET_SVG.replace("<svg", '<svg width="14" height="14"'),
-          )}
-          ${r.wallet}
-        </span>`
-      : "";
-
   const renderStackedRow = (r: StudentEntry) => {
     const pool = renderPoolBadge(r);
     const date = renderDateBadge(r);
     const level = renderLevelBadge(r);
-    const evalBadge = renderEvalBadge(r);
-    const wallet = renderWalletBadge(r);
     return html`
       <div
         class="row ${isPaged && r.active === false ? "inactive" : ""}"
@@ -489,9 +467,7 @@ export function renderStudentsDialogTemplate(
           ${renderStatusBadges(r)}
         </div>
         ${pool || date ? html`<div class="row-line">${pool}${date}</div>` : ""}
-        ${level || evalBadge || wallet
-          ? html`<div class="row-line">${level}${wallet}${evalBadge}</div>`
-          : ""}
+        ${level ? html`<div class="row-line">${level}</div>` : ""}
       </div>
     `;
   };
@@ -504,7 +480,6 @@ export function renderStudentsDialogTemplate(
       ${renderAvatar(r)} ${renderInfo(r)}
       <div class="row-meta">
         ${renderPoolBadge(r)}${renderDateBadge(r)}${renderLevelBadge(r)}
-        ${renderWalletBadge(r)}${renderEvalBadge(r)}
       </div>
     </div>
   `;
@@ -647,7 +622,7 @@ export function renderStudentsDialogTemplate(
         gap: 0.35rem;
       }
       .grid.roster-students .login {
-        font-size: 0.95rem;
+        font-size: 1.05rem;
         font-weight: 600;
         opacity: 1;
       }
@@ -658,7 +633,7 @@ export function renderStudentsDialogTemplate(
         gap: 0.35rem;
         width: 100%;
         min-width: 0;
-        font-size: 0.8rem;
+        font-size: 0.95rem;
         font-weight: 500;
         opacity: 0.6;
       }
