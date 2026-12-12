@@ -420,10 +420,7 @@ export function renderStudentsDialogTemplate(
 
   const renderLevelBadge = (r: StudentEntry) =>
     tab !== "new" && typeof r.level === "number"
-      ? html`<span
-          class="level-badge"
-          data-tip="Level in 42 cursus"
-        >
+      ? html`<span class="level-badge" data-tip="Level in 42 cursus">
           ${unsafeHTML(STAR_SVG.replace("<svg", '<svg width="12" height="12"'))}
           ${r.level.toFixed(2)}
         </span>`
@@ -733,70 +730,66 @@ export function renderStudentsDialogTemplate(
           : authError
             ? renderConnectBanner(handlers.onConnect)
             : filtered.length === 0
-                ? html`<div
-                    class="flex flex-col items-center justify-center gap-2 p-8 text-center opacity-60"
+              ? html`<div
+                  class="flex flex-col items-center justify-center gap-2 p-8 text-center opacity-60"
+                >
+                  <span class="w-12 h-12"
+                    >${unsafeHTML(
+                      USER_SVG.replace("<svg", '<svg width="48" height="48"'),
+                    )}</span
                   >
-                    <span class="w-12 h-12"
-                      >${unsafeHTML(
-                        USER_SVG.replace(
-                          "<svg",
-                          '<svg width="48" height="48"',
-                        ),
-                      )}</span
-                    >
-                    <p class="text-sm font-semibold">
-                      ${emptyBase ? "No data" : "No results"}
-                    </p>
-                    ${!emptyBase && (hasActiveFilters || query.trim())
-                      ? html`<button
-                          class="btn btn-sm btn-outline mt-1"
-                          @click="${handlers.onClearFilters}"
-                        >
-                          Clear filters
-                        </button>`
-                      : ""}
-                  </div>`
-                : html`${tab === "new"
-                    ? html`<div class="flex flex-col gap-5">
-                        ${futureGroups.map((i) => {
-                          const inGroup = (e: StudentEntry) => {
-                            if (!isFutureStudent(e) || !e.begin_at)
-                              return false;
-                            const d = new Date(e.begin_at);
-                            return (
-                              d.getMonth() + 1 === i.month &&
-                              d.getFullYear() === i.year
-                            );
-                          };
-                          const groupCount = display.filter(inGroup).length;
-                          const rows = windowed.filter(inGroup);
-                          if (rows.length === 0) return html``;
-                          return html`<div>
-                            <div class="flex items-center gap-2 mb-2 px-1">
-                              <span
-                                class="badge badge-lg badge-primary tabular-nums font-bold"
-                              >
-                                ${piscineMonthName(i.month)} ${i.year}
-                              </span>
-                              <span
-                                class="badge badge-lg badge-accent tabular-nums"
-                                >${groupCount}
-                                ${groupCount === 1 ? "student" : "students"}
-                              </span>
-                            </div>
-                            ${renderRows(rows)}
-                          </div>`;
-                        })}
-                      </div>`
-                    : renderRows(windowed)}
-                  ${hasMore
-                    ? html`<div class="sentinel" aria-hidden="true"></div>`
+                  <p class="text-sm font-semibold">
+                    ${emptyBase ? "No data" : "No results"}
+                  </p>
+                  ${!emptyBase && (hasActiveFilters || query.trim())
+                    ? html`<button
+                        class="btn btn-sm btn-outline mt-1"
+                        @click="${handlers.onClearFilters}"
+                      >
+                        Clear filters
+                      </button>`
                     : ""}
-                  ${loadingMore
-                    ? html`<div class="flex items-center justify-center p-4">
-                        <span class="loading loading-spinner loading-md"></span>
-                      </div>`
-                    : ""}`}
+                </div>`
+              : html`${tab === "new"
+                  ? html`<div class="flex flex-col gap-5">
+                      ${futureGroups.map((i) => {
+                        const inGroup = (e: StudentEntry) => {
+                          if (!isFutureStudent(e) || !e.begin_at) return false;
+                          const d = new Date(e.begin_at);
+                          return (
+                            d.getMonth() + 1 === i.month &&
+                            d.getFullYear() === i.year
+                          );
+                        };
+                        const groupCount = display.filter(inGroup).length;
+                        const rows = windowed.filter(inGroup);
+                        if (rows.length === 0) return html``;
+                        return html`<div>
+                          <div class="flex items-center gap-2 mb-2 px-1">
+                            <span
+                              class="badge badge-lg badge-primary tabular-nums font-bold"
+                            >
+                              ${piscineMonthName(i.month)} ${i.year}
+                            </span>
+                            <span
+                              class="badge badge-lg badge-accent tabular-nums"
+                              >${groupCount}
+                              ${groupCount === 1 ? "student" : "students"}
+                            </span>
+                          </div>
+                          ${renderRows(rows)}
+                        </div>`;
+                      })}
+                    </div>`
+                  : renderRows(windowed)}
+                ${hasMore
+                  ? html`<div class="sentinel" aria-hidden="true"></div>`
+                  : ""}
+                ${loadingMore
+                  ? html`<div class="flex items-center justify-center p-4">
+                      <span class="loading loading-spinner loading-md"></span>
+                    </div>`
+                  : ""}`}
       </div>
     </div>
   `;
@@ -842,7 +835,7 @@ export function renderStudentsBottomBar(
   const dateLabel = tab === "new" ? "future students" : "all students";
   return html`
     <div class="ft-subtabs px-4 pb-2">
-      <div class="rounded-2xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
+      <div class="rounded-2xl bg-base-100 p-2.5 shadow-lg ft-card-frame">
         <div
           class="mb-1.5 flex items-center justify-between gap-2 border-b border-base-300 pb-1.5"
         >
@@ -876,15 +869,11 @@ export function renderStudentsBottomBar(
                     style="height:2rem"
                     data-tip="Filters"
                   >
-                    <span
-                      class="text-xs font-semibold uppercase tracking-wide"
+                    <span class="text-xs font-semibold uppercase tracking-wide"
                       >Filters</span
                     >
                     ${unsafeHTML(
-                      FILTER_SVG.replace(
-                        "<svg",
-                        '<svg width="14" height="14"',
-                      ),
+                      FILTER_SVG.replace("<svg", '<svg width="14" height="14"'),
                     )}
                   </summary>
                   ${renderFilterMenu(state, handlers, intakeFiltered)}
