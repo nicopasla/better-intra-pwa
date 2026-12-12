@@ -30,7 +30,11 @@ export function toRgba(color: string, opacity: number): string {
   const cached = rgbaCache.get(key);
   if (cached) return cached;
   const rgb = parseHex(color);
-  const value = rgb ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${opacity})` : color;
+  const value = rgb
+    ? `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${opacity})`
+    : `color-mix(in oklab, ${color} ${Math.round(
+        Math.min(1, Math.max(0, opacity)) * 100,
+      )}%, transparent)`;
   rgbaCache.set(key, value);
   return value;
 }

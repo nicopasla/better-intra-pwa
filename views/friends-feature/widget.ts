@@ -560,7 +560,7 @@ function renderFriendsBottomBar(state: WidgetState) {
         : ""}
       ${state.deleteMode && !state.notConnected && !state.needsReconnect
         ? html`<div
-            class="flex items-center gap-2 rounded-xl bg-base-100 p-1.5 shadow-lg"
+            class="flex items-center gap-2 rounded-xl bg-base-100 p-1.5 shadow-lg ft-card-frame"
           >
             <span
               class="badge badge-error shrink-0 font-bold tabular-nums"
@@ -585,7 +585,7 @@ function renderFriendsBottomBar(state: WidgetState) {
           </div>`
         : ""}
       <div class="flex gap-2">
-        <div class="min-w-0 flex-1 rounded-xl bg-base-100 p-1.5 shadow-lg">
+        <div class="min-w-0 flex-1 rounded-xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
           <div class="segmented-tabs-host">
             <div
               class="flex w-full min-w-0 items-center justify-between gap-2 rounded-lg bg-base-200 p-1"

@@ -60,6 +60,13 @@ import {
   ThemeMode,
 } from "../theme.ts";
 import { presetLabel } from "../lib/theme-presets.ts";
+import {
+  applyAccentFromSettings,
+  currentAccent,
+  themeAccentColor,
+  writeAccent,
+} from "../lib/accent.ts";
+import { accentPicker } from "./accent-picker.ts";
 import { setShowCustomAvatars, showCustomAvatars } from "../lib/avatar.ts";
 import {
   getClusterFullscreen,
@@ -416,7 +423,43 @@ function themeSection() {
         `;
       })}
     </div>
+    <div class="divider my-1"></div>
+    <div class="flex flex-col gap-2">
+      <span class="text-sm font-semibold">Accent colour</span>
+      <p class="text-xs opacity-60 -mt-1">
+        Follows the selected theme by default. Picking a colour applies it
+        everywhere and syncs with the extension.
+      </p>
+      ${accentPicker({
+        current: currentAccent(),
+        defaultColor: themeAccentColor(),
+        disabled: accentSaving,
+        onSelect: (color) => void saveThemeAccent(color),
+      })}
+      ${accentError
+        ? html`<p class="text-xs text-error">${accentError}</p>`
+        : ""}
+    </div>
   `;
+}
+
+let accentSaving = false;
+let accentError = "";
+
+/** Saves the accent chosen in Settings → Theme (null = follow the theme). */
+async function saveThemeAccent(color: string | null): Promise<void> {
+  if (accentSaving) return;
+  accentSaving = true;
+  accentError = "";
+  refresh();
+  try {
+    await writeAccent(color);
+  } catch {
+    accentError = "Couldn't save the accent colour. Try again.";
+  } finally {
+    accentSaving = false;
+    refresh();
+  }
 }
 
 const calendarWebcalUrl = (token: string) =>
@@ -1203,6 +1246,7 @@ export async function loadSettings(force = false): Promise<void> {
     writeNotifyTypes(notifyTypes);
     themeMode = getThemePreference();
     applyThemeSettings(bs);
+    applyAccentFromSettings(bs);
     calendarToken = getCalendarToken();
   } catch (e) {
     logmeError = e instanceof Error ? e.message : String(e);

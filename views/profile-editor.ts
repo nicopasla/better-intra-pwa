@@ -2,12 +2,10 @@ import { html, render } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import type { UserProfile } from "../data.ts";
 import { updateBlob, uploadProfileImage } from "../data.ts";
+import { ACCENT_DEFAULT } from "../lib/accent.ts";
 import { lockScroll, unlockScroll } from "../lib/scroll-lock.ts";
 import { mockMode } from "../mock.ts";
 import X_SVG from "../assets/x.svg?raw";
-
-/** Default accent, matching the extension's 42 blue-green. */
-export const PROFILE_ACCENT_DEFAULT = "#00BABC";
 
 export type ProfileEditTarget = "avatar" | "background";
 
@@ -39,15 +37,6 @@ const BACKGROUND_MODES = [
   ["center", "Center"],
   ["tile", "Tile"],
 ] as const;
-
-export const PROFILE_ACCENT_PRESETS = [
-  PROFILE_ACCENT_DEFAULT,
-  "#4352FF",
-  "#A855F7",
-  "#EC4899",
-  "#F59E0B",
-  "#22C55E",
-];
 
 const IMAGE_TYPES = [
   "image/jpeg",
@@ -173,7 +162,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
 
   const { profile, target } = options;
   const v = profile.visuals;
-  const accent = hex6(v.profileColor, PROFILE_ACCENT_DEFAULT);
+  const accent = hex6(v.profileColor, ACCENT_DEFAULT);
   const state: EditorState = {
     avatar: v.customAvatar ?? "",
     backgroundKind: v.background

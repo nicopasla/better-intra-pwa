@@ -842,7 +842,7 @@ export function renderStudentsBottomBar(
   const dateLabel = tab === "new" ? "future students" : "all students";
   return html`
     <div class="ft-subtabs px-4 pb-2">
-      <div class="rounded-2xl bg-base-100 p-1.5 shadow-lg">
+      <div class="rounded-2xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
         <div
           class="mb-1.5 flex items-center justify-between gap-2 border-b border-base-300 pb-1.5"
         >

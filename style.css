@@ -1039,8 +1039,21 @@ html.ft-friends-empty body {
       var(--color-base-content));
 }
 
-.ft-home .card {
-  border: 1px solid var(--ft-accent-border);
+/* Cards carry a slightly thicker accent-tinted border everywhere. The accent
+   token is the user's colour (or the theme's primary when following the theme). */
+.card,
+.collapse.bg-base-100,
+.ft-card-frame {
+  border: 2px solid color-mix(in oklab,
+      var(--color-primary) 42%,
+      var(--color-base-300));
+}
+
+/* Floating controls inside the cluster map / connections panels. */
+.ft-btn-frame {
+  border: 1.5px solid color-mix(in oklab,
+      var(--color-primary) 55%,
+      var(--color-base-300));
 }
 
 .ft-home .card-title {

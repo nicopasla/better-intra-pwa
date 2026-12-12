@@ -54,16 +54,17 @@ import { profileHero } from "./profile-hero.ts";
 import { mockMode } from "../mock.ts";
 import {
   openProfileEditor,
-  PROFILE_ACCENT_DEFAULT,
-  PROFILE_ACCENT_PRESETS,
-  saveProfileSettings,
   type ProfileVisualPatch,
 } from "./profile-editor.ts";
+import { accentPicker } from "./accent-picker.ts";
 import { invalidateUserProfile } from "./user-profile.ts";
 import {
   accentFromSettings,
   applyAccent,
   normalizeAccent,
+  onAccentChange,
+  themeAccentColor,
+  writeAccent,
 } from "../lib/accent.ts";
 import {
   startTransitPoll,
@@ -111,8 +112,17 @@ let stale = false;
 let pushBusy = false;
 let pushError = "";
 let pushSubscribed: boolean | null = readPushState();
-/** User's profile color (synced custom color), used for the project stats. */
-let profileColor = "#00BABC";
+/** Custom accent chosen in the app, or null to follow the theme. */
+let profileAccent: string | null = null;
+/** Effective Home accent: the custom colour, else the theme's primary. */
+const homeAccent = (): string => profileAccent ?? themeAccentColor();
+
+/** Settings can change the accent too; keep the Home state in sync. */
+onAccentChange((accent) => {
+  if (accent === profileAccent) return;
+  profileAccent = accent;
+  if (currentTab() === "dashboard") refresh();
+});
 /** Full profile payload: the home header reuses the profile page's hero. */
 let myProfile: UserProfile | null = null;
 let showOriginalAvatar = false;
@@ -154,11 +164,14 @@ export function dashboardView(): unknown {
     `;
   }
   const layout = getHomeLayout();
-  const accent = normalizeAccent(profileColor);
+  const accent = homeAccent();
+  const accentContent = profileAccent
+    ? contrastText(profileAccent)
+    : "var(--color-primary-content)";
   return html`
     <div
       class="ft-home"
-      style="--ft-accent:${accent};--ft-accent-content:${contrastText(accent)};"
+      style="--ft-accent:${accent};--ft-accent-content:${accentContent};"
     >
       ${stale ? staleBanner() : ""} ${heroCard()}
       <div id="ft-home-cards">
@@ -502,9 +515,12 @@ function card(content: unknown, title?: string) {
 
 /** Applies a saved cloud patch locally so Home repaints before the refetch. */
 function applyProfilePatch(patch: ProfileVisualPatch): void {
-  if (typeof patch.LOGTIME_CALENDAR_COLOR === "string") {
-    profileColor = normalizeAccent(patch.LOGTIME_CALENDAR_COLOR);
-    applyAccent(profileColor);
+  if (patch.PROFILE_USE_CUSTOM_COLOR === false) {
+    profileAccent = null;
+    applyAccent(null);
+  } else if (typeof patch.LOGTIME_CALENDAR_COLOR === "string") {
+    profileAccent = normalizeAccent(patch.LOGTIME_CALENDAR_COLOR);
+    applyAccent(profileAccent);
   }
   if (typeof patch.PROFILE_IMAGE_URL === "string") {
     showOriginalAvatar = false;
@@ -524,9 +540,7 @@ function applyProfilePatch(patch: ProfileVisualPatch): void {
     if (typeof patch.PROFILE_BACKGROUND_COLOR === "string") {
       visuals.backgroundColor = patch.PROFILE_BACKGROUND_COLOR.trim() || null;
     }
-    if (typeof patch.LOGTIME_CALENDAR_COLOR === "string") {
-      visuals.profileColor = normalizeAccent(patch.LOGTIME_CALENDAR_COLOR);
-    }
+    if (profileAccent) visuals.profileColor = profileAccent;
     myProfile = { ...myProfile, visuals };
     invalidateUserProfile(myProfile.login);
   }
@@ -539,21 +553,19 @@ let accentSaving = false;
 let accentError = "";
 
 /** Saves the accent colour (the extension's logtime calendar colour). */
-async function saveAccent(color: string): Promise<void> {
+async function saveAccent(color: string | null): Promise<void> {
   if (accentSaving) return;
-  const next = normalizeAccent(color);
+  const next = color === null ? null : normalizeAccent(color);
   accentSaving = true;
   accentError = "";
   refresh();
   try {
-    await saveProfileSettings({
-      LOGTIME_CALENDAR_COLOR: next,
-      PROFILE_USE_CUSTOM_COLOR: true,
-    });
-    applyProfilePatch({
-      LOGTIME_CALENDAR_COLOR: next,
-      PROFILE_USE_CUSTOM_COLOR: true,
-    });
+    await writeAccent(next);
+    applyProfilePatch(
+      next
+        ? { LOGTIME_CALENDAR_COLOR: next, PROFILE_USE_CUSTOM_COLOR: true }
+        : { PROFILE_USE_CUSTOM_COLOR: false },
+    );
   } catch {
     accentError = "Couldn't save the accent colour. Try again.";
   } finally {
@@ -564,7 +576,6 @@ async function saveAccent(color: string): Promise<void> {
 
 /** Edit-mode card with the accent colour swatches (the week card uses it). */
 function accentEditBlock() {
-  const current = normalizeAccent(profileColor);
   return html`<div class="card bg-base-100 shadow-xl mb-4" data-no-swipe>
     <div class="card-body ft-card-tight">
       <div class="flex items-center gap-2">
@@ -576,45 +587,17 @@ function accentEditBlock() {
         ${accentSaving
           ? html`<span class="loading loading-spinner loading-xs"></span>`
           : ""}
-        <button
-          type="button"
-          class="btn btn-ghost btn-xs shrink-0"
-          ?disabled=${accentSaving}
-          @click=${() => void saveAccent(PROFILE_ACCENT_DEFAULT)}
-        >
-          Default
-        </button>
       </div>
-      <div class="flex flex-wrap items-center gap-2 px-1">
-        ${PROFILE_ACCENT_PRESETS.map((color) => {
-          const selected = color.toLowerCase() === current.toLowerCase();
-          return html`<button
-            type="button"
-            class="size-8 rounded-full border ${selected
-              ? "border-primary ring-2 ring-primary ring-offset-2 ring-offset-base-100"
-              : "border-base-300"}"
-            style="background-color:${color}"
-            aria-label="Use ${color}"
-            aria-pressed=${selected}
-            title=${color}
-            ?disabled=${accentSaving}
-            @click=${() => void saveAccent(color)}
-          ></button>`;
+      <div class="px-1">
+        ${accentPicker({
+          current: profileAccent,
+          defaultColor: themeAccentColor(),
+          disabled: accentSaving,
+          onSelect: (color) => void saveAccent(color),
         })}
-        <label class="ml-auto flex items-center gap-2 text-xs opacity-70">
-          <span class="hidden sm:inline">Custom</span>
-          <input
-            type="color"
-            class="h-8 w-12 rounded-lg border border-base-300 p-1"
-            .value=${current}
-            ?disabled=${accentSaving}
-            @change=${(e: Event) =>
-              void saveAccent((e.target as HTMLInputElement).value)}
-          />
-        </label>
       </div>
       <p class="px-1 text-xs opacity-60">
-        Same colour as the calendar in the extension.
+        Pick a colour to sync it with the extension; default follows the theme.
       </p>
       ${accentError
         ? html`<p class="px-1 text-xs text-error">${accentError}</p>`
@@ -630,6 +613,7 @@ function heroCard() {
   return profileHero(profile, {
     showShare: false,
     badgeLinks: true,
+    accent: homeAccent(),
     onSearch:
       editing || isTabHidden("students")
         ? undefined
@@ -692,9 +676,10 @@ function projectsCard() {
 }
 
 function projectStat(label: string, value: number) {
+  const color = homeAccent();
   return html`<div
     class="flex-1 flex flex-col items-center justify-center gap-0.5 rounded-lg py-2"
-    style="border:2px solid ${profileColor};background:color-mix(in oklab, ${profileColor} 18%, transparent);"
+    style="border:2px solid ${color};background:color-mix(in oklab, ${color} 18%, transparent);"
   >
     <span class="text-xs font-medium opacity-70">${label}</span>
     <span class="text-lg font-bold leading-none">${value}</span>
@@ -893,7 +878,8 @@ function weekCard() {
     start: weekStartDate || weekKey(),
     days: weekDays,
     total: weekTotal,
-    color: profileColor,
+    color: homeAccent(),
+    contentColor: profileAccent ? undefined : "var(--color-primary-content)",
     error: weekError,
     stale: weekStale,
     onRetry: () => void loadWeekLogtime(true),
@@ -1374,7 +1360,7 @@ function eventRow(e: CalendarEvent) {
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 
 const DASHBOARD_CACHE = "dashboard";
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 
 interface CachedWeek {
   start: string;
@@ -1390,7 +1376,7 @@ interface DashboardCache {
   myProfile: UserProfile | null;
   upcoming: UpcomingResponse;
   events: CalendarEvent[];
-  profileColor: string;
+  accent: string | null;
   week?: CachedWeek;
 }
 
@@ -1401,10 +1387,8 @@ export function hydrateDashboardCache(): void {
   myProfile = cached.myProfile ?? null;
   upcoming = { ...cached.upcoming, items: mergeEvals(cached.upcoming.items) };
   allEvents = cached.events;
-  if (cached.profileColor) {
-    profileColor = normalizeAccent(cached.profileColor);
-    applyAccent(profileColor, false);
-  }
+  profileAccent = cached.accent ?? null;
+  applyAccent(profileAccent, false);
   // Only reuse the week while it is still the current one.
   if (cached.week && cached.week.start === weekKey()) {
     weekStartDate = cached.week.start;
@@ -1428,7 +1412,7 @@ function writeDashboardCache(): void {
     myProfile: myProfile ? { ...myProfile, avatarUrl: undefined } : null,
     upcoming,
     events: allEvents,
-    profileColor,
+    accent: profileAccent,
     week:
       weekDays && weekStartDate
         ? {
@@ -1465,8 +1449,8 @@ export function loadDashboard(silent = false): void {
     profileRequest,
   ]).then(([m, u, ev, bl, pr]) => {
     if (bl.status === "fulfilled") {
-      profileColor = accentFromSettings(bl.value.settings ?? {});
-      applyAccent(profileColor);
+      profileAccent = accentFromSettings(bl.value.settings ?? {});
+      applyAccent(profileAccent);
       logtimeSettings = logtimeSettingsFromBlob(bl.value.settings);
     }
     if (pr.status === "fulfilled" && pr.value) myProfile = pr.value;

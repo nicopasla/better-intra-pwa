@@ -35,6 +35,8 @@ export interface WeekViewProps {
   total: number;
   /** Accent colour of the bars. */
   color: string;
+  /** Text colour on the bars; defaults to `contrastText(color)`. */
+  contentColor?: string;
   error?: string;
   stale?: boolean;
   onRetry?(): void;
@@ -64,7 +66,7 @@ function heading(props: WeekViewProps) {
 }
 
 export function weekCard(props: WeekViewProps): unknown {
-  const { start, days, color, error, stale, onRetry } = props;
+  const { start, days, color, contentColor, error, stale, onRetry } = props;
 
   if (days === null) {
     if (error) {
@@ -100,7 +102,8 @@ export function weekCard(props: WeekViewProps): unknown {
     const isToday = key === today;
     const alpha = Math.min(secs / MAX_INTENSITY_SECS, 1);
     const bg = secs > 0 ? toRgba(color, alpha) : "";
-    const fg = secs > 0 && alpha > 0.45 ? contrastText(color) : "";
+    const fg =
+      secs > 0 && alpha > 0.45 ? (contentColor ?? contrastText(color)) : "";
     const weekday = date.toLocaleDateString("en-GB", { weekday: "short" });
     const tooltip = `${weekday} ${date.getDate()} ${date.toLocaleDateString(
       "en-GB",

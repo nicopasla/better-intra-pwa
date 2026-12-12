@@ -113,7 +113,7 @@ export function profileBottomBar(): unknown {
   if (!meData) return "";
   return html`
     <div class="ft-subtabs px-4 pb-2">
-      <div class="rounded-xl bg-base-100 p-1.5 shadow-lg">
+      <div class="rounded-xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
         ${segmentedTabs({
           tabs: SUB_TABS,
           active: subTab,

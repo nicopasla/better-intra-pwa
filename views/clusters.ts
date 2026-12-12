@@ -450,7 +450,7 @@ const LEGEND_ROWS = [
 
 function legendPanel(): unknown {
   return html`<div
-    class="absolute left-3 top-14 z-20 w-64 rounded-xl border border-base-300 bg-base-100 p-3 shadow-xl"
+    class="absolute left-3 top-14 z-20 w-64 rounded-xl border border-base-300 bg-base-100 p-3 shadow-xl ft-card-frame"
   >
     <div
       class="mb-1.5 text-[11px] font-semibold uppercase tracking-wide opacity-60"
@@ -506,7 +506,7 @@ function planView(): unknown {
       data-no-swipe
     >
       <div
-        class="relative flex-1 min-h-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg"
+        class="relative flex-1 min-h-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg ft-card-frame"
         data-no-swipe
       >
         ${plan.svg
@@ -547,12 +547,12 @@ function mapView(map: ClusterMapDef): unknown {
           ? "hidden"
           : mapExpanded
             ? "absolute inset-0 flex flex-col bg-base-100 p-2"
-            : "relative flex-70 min-h-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg"}"
+            : "relative flex-70 min-h-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg ft-card-frame"}"
         data-no-swipe
       >
         <button
           type="button"
-          class="btn btn-circle size-9 absolute bottom-3 right-3 z-10 border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95"
+          class="btn btn-circle size-9 absolute bottom-3 right-3 z-10 border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95 ft-btn-frame"
           aria-label=${mapExpanded
             ? "Exit full screen"
             : "Open the map full screen"}
@@ -569,7 +569,7 @@ function mapView(map: ClusterMapDef): unknown {
         </button>
         <button
           type="button"
-          class="btn btn-circle size-9 absolute top-3 left-3 z-20 border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95"
+          class="btn btn-circle size-9 absolute top-3 left-3 z-20 border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95 ft-btn-frame"
           aria-label="What the markers mean"
           title=${legendOpen ? "" : "Legend"}
           aria-pressed=${legendOpen}
@@ -584,7 +584,7 @@ function mapView(map: ClusterMapDef): unknown {
           type="button"
           class="btn btn-circle size-9 absolute bottom-3 left-3 z-10 ${reportMode
             ? "border border-primary bg-primary text-primary-content shadow-lg shadow-primary/30"
-            : "border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95"}"
+            : "border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95 ft-btn-frame"}"
           aria-label=${reportMode
             ? "Cancel reporting"
             : "Report a computer issue"}
@@ -622,7 +622,7 @@ function mapView(map: ClusterMapDef): unknown {
         : html`<div
             class="${listExpanded
               ? "absolute inset-0 flex flex-col bg-base-100 p-3"
-              : "flex-30 min-h-0 flex flex-col rounded-xl bg-base-100 p-3 shadow-lg"}"
+              : "flex-30 min-h-0 flex flex-col rounded-xl bg-base-100 p-3 shadow-lg ft-card-frame"}"
           >
             <div class="flex shrink-0 items-center justify-between gap-2 pb-1">
               <h2 class="font-semibold">Connections</h2>
@@ -631,7 +631,7 @@ function mapView(map: ClusterMapDef): unknown {
                   ? ""
                   : html`<button
                       type="button"
-                      class="btn btn-square btn-xs border border-base-300 bg-base-100"
+                      class="btn btn-square btn-xs border border-base-300 bg-base-100 ft-btn-frame"
                       aria-label="Expand the connections list"
                       title="Expand the list"
                       @click=${toggleListExpanded}
@@ -671,7 +671,7 @@ function mapView(map: ClusterMapDef): unknown {
             ${listExpanded
               ? html`<button
                   type="button"
-                  class="btn btn-square btn-sm absolute bottom-2 right-2 z-10 border border-base-300 bg-base-100/80 backdrop-blur"
+                  class="btn btn-square btn-sm absolute bottom-2 right-2 z-10 border border-base-300 bg-base-100/80 backdrop-blur ft-btn-frame"
                   aria-label="Restore the cluster map"
                   title="Show the map"
                   @click=${toggleListExpanded}
@@ -744,7 +744,7 @@ export function clustersBottomBar(): unknown {
   const activeIcon = isActive ? activeSortIcon(sortState) : USER_GROUP_SVG;
   return html`
     <div class="ft-subtabs flex gap-2 px-4 pb-2">
-      <div class="min-w-0 flex-1 rounded-xl bg-base-100 p-1.5 shadow-lg">
+      <div class="min-w-0 flex-1 rounded-xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
         <div class="segmented-tabs-host">
           <div
             class="count-tabs flex flex-1 gap-1 rounded-lg bg-base-200 p-1"

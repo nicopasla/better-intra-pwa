@@ -59,6 +59,11 @@ export interface ProfileHeroOptions {
   showBlackhole?: boolean;
   /** Custom order / visibility for the identity and status badges. */
   badges?: HeroBadges;
+  /**
+   * Overrides the accent taken from the profile's visuals (Home uses the
+   * app-wide accent, which may be the theme's own colour).
+   */
+  accent?: string;
   /** Shows an edit button at the top-right of the banner. */
   onEdit?: () => void;
   /**
@@ -95,7 +100,7 @@ export function profileHero(
   opts: ProfileHeroOptions = {},
 ): TemplateResult {
   const v = p.visuals;
-  const accent = accentFor(p);
+  const accent = opts.accent ?? accentFor(p);
   const poolFull =
     p.poolMonth && p.poolYear
       ? `${p.poolMonth.charAt(0).toUpperCase()}${p.poolMonth.slice(1)} ${p.poolYear}`
