@@ -69,35 +69,44 @@ function showPulled(offset: number): void {
   el.style.transform = "none";
 }
 
-/** Hides the indicator off the top edge. */
+/** Hides the indicator off the top edge (never creates it just to hide it). */
 function hideIndicator(): void {
-  const el = indicator();
-  if (el) el.style.transform = "translateY(-100%)";
+  const el = indicatorEl && indicatorEl.isConnected ? indicatorEl : null;
+  if (!el) return;
+  el.style.transform = "translateY(-100%)";
+  const logo = el.firstElementChild as HTMLElement | null;
+  if (logo) {
+    logo.classList.remove("pulsing");
+    logo.style.opacity = "0";
+  }
 }
 
 /** Renders the pulled state: the whole screen slides down, revealing the ring. */
 function render(value: number, armed: boolean, spinning: boolean): void {
-  const el = indicator();
-  const m = mainEl();
   const progress = Math.max(0, Math.min(1, value / THRESHOLD));
   const offset = Math.min(value * 0.6, 90);
 
-  if (el) {
-    if (value > 0 || spinning) showPulled(spinning ? SETTLED : offset);
-    else hideIndicator();
-    const logo = el.firstElementChild as HTMLElement | null;
-    if (logo) {
-      logo.classList.toggle("pulsing", spinning);
-      if (spinning) {
-        logo.style.transform = "";
-        logo.style.opacity = "1";
-      } else {
-        logo.style.transform = `scale(${0.65 + 0.35 * progress})`;
-        logo.style.opacity = String(0.4 + 0.6 * progress);
+  if (value > 0 || spinning) {
+    const el = indicator();
+    if (el) {
+      showPulled(spinning ? SETTLED : offset);
+      const logo = el.firstElementChild as HTMLElement | null;
+      if (logo) {
+        logo.classList.toggle("pulsing", spinning);
+        if (spinning) {
+          logo.style.transform = "";
+          logo.style.opacity = "1";
+        } else {
+          logo.style.transform = `scale(${0.65 + 0.35 * progress})`;
+          logo.style.opacity = String(0.4 + 0.6 * progress);
+        }
       }
     }
+  } else {
+    hideIndicator();
   }
 
+  const m = mainEl();
   if (m) {
     m.style.transition = "none";
     m.style.transform = `translateY(${offset}px)`;
@@ -212,4 +221,26 @@ export function initPullRefresh(): void {
     },
     { passive: true },
   );
+
+  // iOS cancels the touch (instead of firing touchend) when the browser takes
+  // over the gesture, e.g. for a scroll or the keyboard. Without this the pull
+  // stays armed and the logo is left on screen.
+  document.addEventListener(
+    "touchcancel",
+    () => {
+      if (reloading) return;
+      pulling = false;
+      render(0, false, false);
+      settle(0);
+    },
+    { passive: true },
+  );
+
+  // Leaving the app mid-pull (app switcher, notification) also skips touchend.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" || reloading) return;
+    pulling = false;
+    render(0, false, false);
+    settle(0);
+  });
 }
