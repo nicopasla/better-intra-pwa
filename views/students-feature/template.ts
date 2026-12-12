@@ -15,6 +15,7 @@ import STAR_SVG from "../../assets/star-lucide.svg?raw";
 import WALLET_SVG from "../../assets/wallet.svg?raw";
 import EVAL_SVG from "../../assets/eval.svg?raw";
 import CHECK_SVG from "../../assets/check.svg?raw";
+import USER_CHECK_FILL_SVG from "../../assets/user-check-fill.svg?raw";
 import FORTY_TWO_SVG from "../../assets/42_Logo.svg?raw";
 import { nameTip } from "../../lib/names.ts";
 import { rowSkeleton } from "../../lib/skeletons.ts";
@@ -833,16 +834,12 @@ export function renderStudentsBottomBar(
     : isPaged
       ? state.activeCount
       : localActiveCount;
-  const activeBadgeLabel = statusBadge ? statusBadge.label : "actives";
+  const activeBadgeLabel = statusBadge ? statusBadge.label : "";
   const activeBadgeClass = statusBadge
     ? statusBadge.badgeClass
     : "badge-success";
   const activeBadgeTip = statusBadge ? statusBadge.tip : "Active students";
-  const countValue = isPaged
-    ? `${state.baseTotal} ${state.baseTotal === 1 ? "student" : "students"}`
-    : `${intakeFiltered.length} ${
-        intakeFiltered.length === 1 ? "student" : "students"
-      }`;
+  const countValue = isPaged ? state.baseTotal : intakeFiltered.length;
   const cursusLabel = tab === "new" ? "Future students" : "42 Cursus";
   const dateLabel = tab === "new" ? "future students" : "all students";
   return html`
@@ -858,16 +855,28 @@ export function renderStudentsBottomBar(
               data-tip="${cursusLabel} — ${dateLabel}"
             >
               <span
-                class="size-3 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                class="size-4 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
                 >${unsafeHTML(USER_SVG)}</span
               >${countValue}</span
             >
             ${tab === "students"
               ? html`<span
-                  class="badge ${activeBadgeClass} shrink-0 font-bold tabular-nums"
+                  class="badge ${activeBadgeClass} shrink-0 gap-1 font-bold tabular-nums"
                   style="white-space:nowrap;border-radius:var(--radius-field);height:2rem;font-size:0.8rem"
                   data-tip="${activeBadgeTip}"
-                  >${activeBadgeValue} ${activeBadgeLabel}</span
+                  >${statusBadge
+                    ? ""
+                    : html`<span
+                        class="size-4 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                        >${unsafeHTML(
+                          USER_CHECK_FILL_SVG.replace(
+                            "<svg",
+                            '<svg width="16" height="16"',
+                          ),
+                        )}</span
+                      >`}${activeBadgeValue}${statusBadge
+                    ? ` ${activeBadgeLabel}`
+                    : ""}</span
                 >`
               : ""}
           </div>
