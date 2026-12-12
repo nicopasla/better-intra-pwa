@@ -84,8 +84,7 @@ export function segmentedTabs<T extends string>(
           `
         : html`
             <div
-              class="flex flex-1 gap-1 rounded-lg bg-base-200 p-1"
-              style="border-radius:var(--radius-field)"
+              class="flex flex-1 gap-1 rounded-xl bg-base-200 p-1.5 ft-card-frame"
             >
               ${tabs.map(
                 (t) => html`

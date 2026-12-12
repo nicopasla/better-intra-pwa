@@ -1,6 +1,7 @@
 import { html } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import USER_GROUP_SVG from "../assets/user-round-group.svg?raw";
+import USER_SEARCH_SVG from "../assets/user-search.svg?raw";
 import FRIEND_SVG from "../assets/face-slightly-smiling-plus.svg?raw";
 import MAXIMIZE_SVG from "../assets/maximize.svg?raw";
 import MINIMIZE_SVG from "../assets/minimize.svg?raw";
@@ -9,7 +10,7 @@ import USBC_SVG from "../assets/usbc.svg?raw";
 import WARNING_SVG from "../assets/triangle-exclamation.svg?raw";
 import MAP_SVG from "../assets/map.svg?raw";
 import CIRCLE_QUESTION_SVG from "../assets/circle-question-mark.svg?raw";
-import { currentTab } from "../shell.ts";
+import { currentTab, navigate } from "../shell.ts";
 import { getSession } from "../api.ts";
 import { getBlob } from "../data.ts";
 import { refresh } from "../refresh.ts";
@@ -502,7 +503,7 @@ function planView(): unknown {
   return html`
     <div
       class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
-      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(8.5rem + env(safe-area-inset-bottom));"
+      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);"
       data-no-swipe
     >
       <div
@@ -536,23 +537,27 @@ function mapView(map: ClusterMapDef): unknown {
   const taken = seated.length;
   const svg = map.svg;
   const usable = usableSeats(map);
+  const mapButtonClass =
+    "btn btn-sm size-10 border-none p-0 shadow-sm backdrop-blur-sm active:scale-95";
+  const mapButtonLook =
+    "bg-base-100/70 text-base-content hover:bg-base-100";
   return html`
     <div
       class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
-      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(8.5rem + env(safe-area-inset-bottom));"
+      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);"
       data-no-swipe
     >
       <div
         class="${listExpanded
           ? "hidden"
           : mapExpanded
-            ? "absolute inset-0 flex flex-col bg-base-100 p-2"
+            ? "absolute inset-x-4 inset-y-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg ft-card-frame"
             : "relative flex-70 min-h-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg ft-card-frame"}"
         data-no-swipe
       >
         <button
           type="button"
-          class="btn btn-circle size-9 absolute bottom-3 right-3 z-10 border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95 ft-btn-frame"
+          class="${mapButtonClass} ft-hero-corner-right ${mapButtonLook} absolute bottom-0 right-0 z-10"
           aria-label=${mapExpanded
             ? "Exit full screen"
             : "Open the map full screen"}
@@ -561,30 +566,30 @@ function mapView(map: ClusterMapDef): unknown {
         >
           ${mapExpanded
             ? unsafeHTML(
-                MINIMIZE_SVG.replace("<svg", '<svg width="18" height="18"'),
+                MINIMIZE_SVG.replace("<svg", '<svg width="20" height="20"'),
               )
             : unsafeHTML(
-                MAXIMIZE_SVG.replace("<svg", '<svg width="18" height="18"'),
+                MAXIMIZE_SVG.replace("<svg", '<svg width="20" height="20"'),
               )}
         </button>
         <button
           type="button"
-          class="btn btn-circle size-9 absolute top-3 left-3 z-20 border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95 ft-btn-frame"
+          class="${mapButtonClass} ft-corner-tl ${mapButtonLook} absolute top-0 left-0 z-20"
           aria-label="What the markers mean"
           title=${legendOpen ? "" : "Legend"}
           aria-pressed=${legendOpen}
           @click=${toggleLegend}
         >
           ${unsafeHTML(
-            CIRCLE_QUESTION_SVG.replace("<svg", '<svg width="18" height="18"'),
+            CIRCLE_QUESTION_SVG.replace("<svg", '<svg width="20" height="20"'),
           )}
         </button>
         ${legendOpen ? legendPanel() : ""}
         <button
           type="button"
-          class="btn btn-circle size-9 absolute bottom-3 left-3 z-10 ${reportMode
-            ? "border border-primary bg-primary text-primary-content shadow-lg shadow-primary/30"
-            : "border border-base-300/60 bg-base-100/80 text-base-content/80 shadow-lg shadow-base-content/5 backdrop-blur-md hover:bg-base-100/95 active:scale-95 ft-btn-frame"}"
+          class="${mapButtonClass} ft-hero-corner-left absolute bottom-0 left-0 z-10 ${reportMode
+            ? "bg-primary text-primary-content"
+            : mapButtonLook}"
           aria-label=${reportMode
             ? "Cancel reporting"
             : "Report a computer issue"}
@@ -594,11 +599,11 @@ function mapView(map: ClusterMapDef): unknown {
           aria-pressed=${reportMode}
           @click=${toggleReportMode}
         >
-          ${unsafeHTML(BUG_SVG.replace("<svg", '<svg width="18" height="18"'))}
+          ${unsafeHTML(BUG_SVG.replace("<svg", '<svg width="20" height="20"'))}
         </button>
         ${reportMode
           ? html`<div
-              class="absolute bottom-[3.25rem] left-3 z-10 rounded-full bg-base-100/90 px-2.5 py-1 text-[11px] font-medium shadow-md backdrop-blur-md"
+              class="absolute bottom-[3.25rem] left-0 z-10 rounded-full bg-base-100/90 px-2.5 py-1 text-[11px] font-medium shadow-md backdrop-blur-md"
             >
               Tap a seat to report
             </div>`
@@ -621,7 +626,7 @@ function mapView(map: ClusterMapDef): unknown {
         ? ""
         : html`<div
             class="${listExpanded
-              ? "absolute inset-0 flex flex-col bg-base-100 p-3"
+              ? "absolute inset-x-4 inset-y-0 flex flex-col rounded-xl bg-base-100 p-3 shadow-lg ft-card-frame"
               : "flex-30 min-h-0 flex flex-col rounded-xl bg-base-100 p-3 shadow-lg ft-card-frame"}"
           >
             <div class="flex shrink-0 items-center justify-between gap-2 pb-1">
@@ -744,13 +749,12 @@ export function clustersBottomBar(): unknown {
   const activeIcon = isActive ? activeSortIcon(sortState) : USER_GROUP_SVG;
   return html`
     <div class="ft-subtabs flex gap-2 px-4 pb-2">
-      <div class="min-w-0 flex-1 rounded-xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
+      <div class="min-w-0 flex-1">
         <div class="segmented-tabs-host">
           <div
-            class="count-tabs flex flex-1 gap-1 rounded-lg bg-base-200 p-1"
-            style="border-radius:var(--radius-field)"
+            class="count-tabs flex flex-1 gap-1 rounded-xl bg-base-200 p-1.5 ft-card-frame"
             role="tablist"
-            aria-label="Clusters"
+            aria-label="Campus"
           >
             <button
               role="tab"
@@ -805,6 +809,17 @@ export function clustersBottomBar(): unknown {
           </div>
         </div>
       </div>
+      <button
+        type="button"
+        class="btn h-auto w-14 shrink-0 self-stretch rounded-xl bg-base-100 p-0 shadow-lg ft-card-frame"
+        aria-label="Students directory"
+        title="Students"
+        @click=${() => navigate("students")}
+      >
+        ${unsafeHTML(
+          USER_SEARCH_SVG.replace("<svg", '<svg width="20" height="20"'),
+        )}
+      </button>
     </div>
   `;
 }

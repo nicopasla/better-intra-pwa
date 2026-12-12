@@ -261,7 +261,7 @@ export function settingsView(): TemplateResult {
     ${isStandalone() ? "" : section("Install", PLUS_SVG, installSection())}
     ${section("Theme", PALETTE_SVG, themeSection())}
     ${section("Navigation", HOME_SVG, navigationSection())}
-    ${section("Clusters", CLUSTERS_SVG, clustersSection())}
+    ${section("Campus", CLUSTERS_SVG, clustersSection())}
     ${section("Calendar", CALENDAR_SVG, calendarSection())}
     ${section("Account", USER_SVG, accountSection(session?.login ?? ""))}
     ${section("Community", USERS_SVG, communitySection())} ${debugSection()}

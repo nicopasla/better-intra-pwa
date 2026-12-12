@@ -1066,6 +1066,42 @@ html.ft-friends-empty body {
       var(--color-base-300));
 }
 
+/* Hero corner actions: flush with the card corner, so only the edges facing
+   the card content carry the accent border (the outer sides are the card's). */
+.ft-hero-corner-left,
+.ft-hero-corner-right {
+  border: 0;
+  border-top: 1.5px solid color-mix(in oklab,
+      var(--color-primary) 55%,
+      var(--color-base-300));
+}
+
+.ft-hero-corner-left {
+  border-right: 1.5px solid color-mix(in oklab,
+      var(--color-primary) 55%,
+      var(--color-base-300));
+  border-radius: 0 var(--radius-box) 0 var(--radius-box);
+}
+
+.ft-hero-corner-right {
+  border-left: 1.5px solid color-mix(in oklab,
+      var(--color-primary) 55%,
+      var(--color-base-300));
+  border-radius: var(--radius-box) 0 var(--radius-box) 0;
+}
+
+/* Floating corner controls anchored to a card's top-left corner. */
+.ft-corner-tl {
+  border: 0;
+  border-right: 1.5px solid color-mix(in oklab,
+      var(--color-primary) 55%,
+      var(--color-base-300));
+  border-bottom: 1.5px solid color-mix(in oklab,
+      var(--color-primary) 55%,
+      var(--color-base-300));
+  border-radius: var(--radius-box) 0 var(--radius-box) 0;
+}
+
 .ft-home .card-title {
   color: var(--ft-accent-ink);
 }

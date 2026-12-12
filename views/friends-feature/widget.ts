@@ -322,7 +322,7 @@ function renderEmptyState(title: string, hint: string) {
   return html`
     <div
       class="fixed left-0 right-0 z-10 flex items-center justify-center px-6"
-      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(8.5rem + env(safe-area-inset-bottom));"
+      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);"
     >
       <div class="flex flex-col items-center justify-center gap-2 text-center opacity-40">
         <span
@@ -585,11 +585,10 @@ function renderFriendsBottomBar(state: WidgetState) {
           </div>`
         : ""}
       <div class="flex gap-2">
-        <div class="min-w-0 flex-1 rounded-xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
+        <div class="min-w-0 flex-1">
           <div class="segmented-tabs-host">
             <div
-              class="flex w-full min-w-0 items-center justify-between gap-2 rounded-lg bg-base-200 p-1"
-              style="border-radius:var(--radius-field)"
+              class="flex w-full min-w-0 items-center justify-between gap-2 rounded-xl bg-base-200 p-1.5 ft-card-frame"
             >
               <button
                 type="button"

@@ -30,7 +30,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { id: "dashboard", label: "Home", icon: HOME_SVG },
   { id: "profile", label: "Profile", icon: USER_SVG },
-  { id: "clusters", label: "Clusters", icon: CLUSTERS_SVG },
+  { id: "clusters", label: "Campus", icon: CLUSTERS_SVG },
   { id: "friends", label: "Friends", icon: USERS_SVG },
   { id: "settings", label: "Settings", icon: GEAR_SVG },
 ];
@@ -184,7 +184,10 @@ export function renderShell(
   const main = app().querySelector<HTMLElement>("main");
   if (bottom && main) {
     const h = Math.ceil(bottom.getBoundingClientRect().height);
-    if (h > 0) main.style.paddingBottom = `${h}px`;
+    if (h > 0) {
+      main.style.paddingBottom = `${h}px`;
+      document.documentElement.style.setProperty("--ft-bottom-h", `${h}px`);
+    }
   }
 }
 

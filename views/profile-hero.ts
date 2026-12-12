@@ -30,7 +30,6 @@ import {
 import { contrastText } from "./logtime-feature/color.ts";
 import { badgeUrlFor } from "../lib/campus-badges.ts";
 import ARROW_SHARE_SVG from "../assets/arrow_share.svg?raw";
-import SEARCH_SVG from "../assets/search.svg?raw";
 import FRIEND_SVG from "../assets/user-check.svg?raw";
 import FOLLOW_SVG from "../assets/person-follow.svg?raw";
 import PENCIL_SVG from "../assets/pencil.svg?raw";
@@ -64,14 +63,14 @@ export interface ProfileHeroOptions {
    * app-wide accent, which may be the theme's own colour).
    */
   accent?: string;
-  /** Shows an edit button at the top-right of the banner. */
+  /** Shows the edit button in the card's bottom-right corner. */
   onEdit?: () => void;
   /**
    * Edit mode: pencils over the avatar and the background open the profile
    * editor, pre-scrolled to the matching section.
    */
   onCustomize?: (target: "avatar" | "background") => void;
-  /** Shows a reset button at the top-left of the banner (edit mode). */
+  /** Edit mode: reset button in the card's bottom-left corner. */
   onReset?: () => void;
   /** Edit mode is on: show a check instead of the pencil. */
   editActive?: boolean;
@@ -79,8 +78,6 @@ export interface ProfileHeroOptions {
   onBadgeToggle?: (id: string) => void;
   /** Make campus role badges (PHOENIX, PEGASUS, …) open their app. */
   badgeLinks?: boolean;
-  /** Shows a search button at the banner's top-left (student directory). */
-  onSearch?: () => void;
   /** Friend state for the profile owner (absent = not a user profile). */
   friendState?: "none" | "friend";
   /** Checking the friend list / saving a change: disable + spinner. */
@@ -187,26 +184,17 @@ export function profileHero(
         ${opts.onCustomize
           ? html`<button
               type="button"
-              class="btn btn-circle btn-sm absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-none bg-base-100/90 shadow-md hover:bg-base-100"
+              class="btn btn-circle btn-sm absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-none bg-base-100/90 p-0 shadow-md hover:bg-base-100"
               aria-label="Edit background"
               title="Edit background"
               @click=${() => opts.onCustomize?.("background")}
             >
-              ${svg18(PENCIL_SVG)}
+              ${unsafeHTML(
+                PENCIL_SVG.replace("<svg", '<svg width="20" height="20"'),
+              )}
             </button>`
           : ""}
       </div>
-      ${opts.onSearch
-        ? html`<button
-            type="button"
-            class="btn btn-circle absolute top-2 left-2 size-11 border-none bg-base-100/90 shadow-md hover:bg-base-100"
-            aria-label="Search students"
-            title="Search students"
-            @click=${opts.onSearch}
-          >
-            ${svg18(SEARCH_SVG)}
-          </button>`
-        : ""}
       ${opts.onToggleFriend
         ? html`<button
             type="button"
@@ -227,28 +215,39 @@ export function profileHero(
           </button>`
         : ""}
       ${opts.onReset
-        ? html`<button
-            class="btn btn-circle fixed top-[env(safe-area-inset-top)] mt-6 left-6 z-40 size-11 bg-error text-white border border-error shadow-md"
-            type="button"
-            aria-label="Reset home layout"
-            title="Reset home layout"
-            @click=${opts.onReset}
-          >
-            ${svg18(RELOAD_SVG)}
-          </button>`
+        ? html`<div class="absolute bottom-0 right-0 z-10">
+            <button
+              class="btn btn-sm size-11 ft-hero-corner-right bg-error text-white shadow-sm backdrop-blur-sm"
+              type="button"
+              aria-label="Reset home layout"
+              title="Reset home layout"
+              @click=${opts.onReset}
+            >
+              ${unsafeHTML(
+                RELOAD_SVG.replace("<svg", '<svg width="20" height="20"'),
+              )}
+            </button>
+          </div>`
         : ""}
       ${opts.onEdit
-        ? html`<button
-            class="btn btn-circle size-11 border shadow-md ${opts.editActive
-              ? "fixed top-[env(safe-area-inset-top)] mt-6 right-6 z-40 bg-success text-white border-success"
-              : "absolute top-2 right-2 bg-base-100/90 hover:bg-base-100 border-base-300"}"
-            type="button"
-            aria-label=${opts.editActive ? "Done editing" : "Edit home"}
-            title=${opts.editActive ? "Done editing" : "Edit home"}
-            @click=${opts.onEdit}
-          >
-            ${svg18(opts.editActive ? CHECK_SVG : PENCIL_SVG)}
-          </button>`
+        ? html`<div class="absolute bottom-0 left-0 z-10">
+            <button
+              class="btn btn-sm size-11 ft-hero-corner-left shadow-sm backdrop-blur-sm ${opts.editActive
+                ? "bg-success text-white"
+                : "bg-base-100/70 text-base-content hover:bg-base-100"}"
+              type="button"
+              aria-label=${opts.editActive ? "Done editing" : "Edit home"}
+              title=${opts.editActive ? "Done editing" : "Edit home"}
+              @click=${opts.onEdit}
+            >
+              ${unsafeHTML(
+                (opts.editActive ? CHECK_SVG : PENCIL_SVG).replace(
+                  "<svg",
+                  '<svg width="20" height="20"',
+                ),
+              )}
+            </button>
+          </div>`
         : ""}
       ${opts.showShare === false
         ? ""

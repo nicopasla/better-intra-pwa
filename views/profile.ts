@@ -113,14 +113,12 @@ export function profileBottomBar(): unknown {
   if (!meData) return "";
   return html`
     <div class="ft-subtabs px-4 pb-2">
-      <div class="rounded-xl bg-base-100 p-1.5 shadow-lg ft-card-frame">
-        ${segmentedTabs({
-          tabs: SUB_TABS,
-          active: subTab,
-          overflowing: tabsOverflowing,
-          onSwitch: switchSubTab,
-        })}
-      </div>
+      ${segmentedTabs({
+        tabs: SUB_TABS,
+        active: subTab,
+        overflowing: tabsOverflowing,
+        onSwitch: switchSubTab,
+      })}
     </div>
   `;
 }
@@ -482,7 +480,7 @@ function evaluationsTab() {
   return html`
     <div
       class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
-      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(8.5rem + env(safe-area-inset-bottom));"
+      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);"
     >
       <div
         class="flex-60 min-h-0 flex flex-col card bg-base-100 shadow-xl overflow-hidden"

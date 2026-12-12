@@ -99,7 +99,7 @@ export function profileTabSkeleton(label = "Loading your profile"): unknown {
   return html`
     <div
       class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
-      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(8.5rem + env(safe-area-inset-bottom));"
+      style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);"
       role="status"
       aria-label=${label}
     >
