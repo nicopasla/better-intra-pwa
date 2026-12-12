@@ -624,17 +624,29 @@ export function renderStudentsDialogTemplate(
         gap: 0.5rem;
       }
       .grid.roster-students {
-        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: start;
+      }
+      @media (min-width: 30rem) {
+        .grid.roster-students {
+          grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        }
       }
       .grid.roster-students .row {
         align-items: stretch;
         gap: 0.2rem;
         text-align: center;
-        padding: 0.4rem 0.25rem;
+        padding: 0.35rem 0.2rem;
+      }
+      .grid.roster-students .avatar {
+        width: 2.25rem;
+        height: 2.25rem;
+      }
+      .grid.roster-students .row-head {
+        gap: 0.35rem;
       }
       .grid.roster-students .login {
-        font-size: 1.05rem;
+        font-size: 0.95rem;
         font-weight: 600;
         opacity: 1;
       }
@@ -645,7 +657,7 @@ export function renderStudentsDialogTemplate(
         gap: 0.35rem;
         width: 100%;
         min-width: 0;
-        font-size: 0.9rem;
+        font-size: 0.8rem;
         font-weight: 500;
         opacity: 0.6;
       }
