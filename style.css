@@ -242,7 +242,10 @@ body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  overscroll-behavior-y: contain;
+  /* No rubber-band on iOS: the bounce moves the fixed bottom tabs with the
+     page, making them look like they detach from the bottom. Pull-to-refresh
+     is implemented in JS, so the native bounce is not needed. */
+  overscroll-behavior-y: none;
 }
 
 /* Keep inputs at 16px so iOS doesn't auto-zoom on focus (zoom is disabled). */
