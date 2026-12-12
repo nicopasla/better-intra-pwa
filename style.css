@@ -14,31 +14,11 @@
     lofi, pastel, fantasy, wireframe, black, luxury, dracula, cmyk, autumn,
     acid, lemonade, night, coffee, winter, dim, nord, sunset, caramellatte,
     silk;
+  /* daisyUI only parses a comma-separated string here; an array like
+     `[ "button", ... ]` yields no matching component names, so nothing is
+     emitted. Same fix as the extension's src/assets/style.css. */
   include:
-    [ "button",
-    "card",
-    "toggle",
-    "alert",
-    "badge",
-    "loading",
-    "divider",
-    "menu",
-    "avatar",
-    "dock",
-    "progress",
-    "indicator",
-    "input",
-    "select",
-    "checkbox",
-    "swap",
-    "stat",
-    "join",
-    "list",
-    "modal",
-    "collapse",
-    "dropdown",
-    "skeleton",
-    "status"];
+    "button,card,toggle,alert,badge,loading,divider,menu,avatar,dock,progress,indicator,input,select,checkbox,swap,stat,join,list,modal,collapse,dropdown,skeleton,status";
 }
 
 /* Every badge shares one corner radius: the active theme's field radius (the
