@@ -31,6 +31,7 @@ import { clearAppBadge, setAppBadge } from "../lib/badge.ts";
 import { dashboardSkeleton, heroSkeleton } from "../lib/skeletons.ts";
 import { dateTimeShort, evalCountdown, relativeTime } from "../lib/format.ts";
 import { activeLabelBadge, logtimeSection } from "./logtime-feature/index.ts";
+import { contrastText } from "./logtime-feature/color.ts";
 import { logtimeSettingsFromBlob } from "./logtime-feature/config.ts";
 import { weekCard as weekCardView, weekKey } from "./week-card.ts";
 import { getDoneEvals, markEvalDone, mergeEvals } from "../lib/evals.ts";
@@ -50,6 +51,20 @@ import { createSortable, moveItem } from "../lib/sortable.ts";
 import { readPushState, writePushState } from "../lib/push-state.ts";
 import type Sortable from "sortablejs";
 import { profileHero } from "./profile-hero.ts";
+import { mockMode } from "../mock.ts";
+import {
+  openProfileEditor,
+  PROFILE_ACCENT_DEFAULT,
+  PROFILE_ACCENT_PRESETS,
+  saveProfileSettings,
+  type ProfileVisualPatch,
+} from "./profile-editor.ts";
+import { invalidateUserProfile } from "./user-profile.ts";
+import {
+  accentFromSettings,
+  applyAccent,
+  normalizeAccent,
+} from "../lib/accent.ts";
 import {
   startTransitPoll,
   stopTransitPoll,
@@ -64,6 +79,7 @@ import CHEVRON_DOWN_SVG from "../assets/chevron-down.svg?raw";
 import GRIP_SVG from "../assets/grip.svg?raw";
 import EYE_SVG from "../assets/eye.svg?raw";
 import EYE_SLASH_SVG from "../assets/eye-slash.svg?raw";
+import PALETTE_SVG from "../assets/palette.svg?raw";
 
 const CARD_LABELS: Record<string, string> = {
   logtime: "Logtime",
@@ -116,18 +132,6 @@ let logtimeStale = false;
 /** Re-read the logtime when the card is reopened after this long. */
 const LOGTIME_REFRESH_MS = 60_000;
 
-const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
-
-function resolveProfileColor(settings: Record<string, unknown>): string {
-  const custom =
-    typeof settings.LOGTIME_CALENDAR_COLOR === "string"
-      ? settings.LOGTIME_CALENDAR_COLOR.trim()
-      : "";
-  return settings.PROFILE_USE_CUSTOM_COLOR === true && HEX_COLOR.test(custom)
-    ? custom
-    : "#00BABC";
-}
-
 const svg18 = (raw: string) =>
   unsafeHTML(raw.replace("<svg", '<svg width="18" height="18"'));
 
@@ -150,26 +154,34 @@ export function dashboardView(): unknown {
     `;
   }
   const layout = getHomeLayout();
+  const accent = normalizeAccent(profileColor);
   return html`
-    ${stale ? staleBanner() : ""} ${heroCard()}
-    <div id="ft-home-cards">
-      ${layout.cards
-        .filter((item) => Boolean(CARD_BUILDERS[item.id]))
-        .filter(
-          (item) =>
-            item.id !== "transit" ||
-            (transitAvailable() &&
-              (editing || (transitOnlineAt42() && navigator.onLine && !stale))),
-        )
-        .filter((item) => editing || item.id !== "logtime")
-        .filter((item) => editing || !item.hidden)
-        .map((item) =>
-          editing
-            ? editBlock(item.id, item.hidden)
-            : html`<div data-card-id="${item.id}">
-                ${CARD_BUILDERS[item.id]()}
-              </div>`,
-        )}
+    <div
+      class="ft-home"
+      style="--ft-accent:${accent};--ft-accent-content:${contrastText(accent)};"
+    >
+      ${stale ? staleBanner() : ""} ${heroCard()}
+      <div id="ft-home-cards">
+        ${editing ? accentEditBlock() : ""}
+        ${layout.cards
+          .filter((item) => Boolean(CARD_BUILDERS[item.id]))
+          .filter(
+            (item) =>
+              item.id !== "transit" ||
+              (transitAvailable() &&
+                (editing ||
+                  (transitOnlineAt42() && navigator.onLine && !stale))),
+          )
+          .filter((item) => editing || item.id !== "logtime")
+          .filter((item) => editing || !item.hidden)
+          .map((item) =>
+            editing
+              ? editBlock(item.id, item.hidden)
+              : html`<div data-card-id="${item.id}">
+                  ${CARD_BUILDERS[item.id]()}
+                </div>`,
+          )}
+      </div>
     </div>
   `;
 }
@@ -488,10 +500,134 @@ function card(content: unknown, title?: string) {
   `;
 }
 
+/** Applies a saved cloud patch locally so Home repaints before the refetch. */
+function applyProfilePatch(patch: ProfileVisualPatch): void {
+  if (typeof patch.LOGTIME_CALENDAR_COLOR === "string") {
+    profileColor = normalizeAccent(patch.LOGTIME_CALENDAR_COLOR);
+    applyAccent(profileColor);
+  }
+  if (typeof patch.PROFILE_IMAGE_URL === "string") {
+    showOriginalAvatar = false;
+    avatarFailed = false;
+  }
+  if (myProfile) {
+    const visuals = { ...myProfile.visuals };
+    if (typeof patch.PROFILE_IMAGE_URL === "string") {
+      visuals.customAvatar = patch.PROFILE_IMAGE_URL.trim() || null;
+    }
+    if (typeof patch.PROFILE_BACKGROUND_URL === "string") {
+      visuals.background = patch.PROFILE_BACKGROUND_URL.trim() || null;
+    }
+    if (typeof patch.PROFILE_BACKGROUND_MODE === "string") {
+      visuals.backgroundMode = patch.PROFILE_BACKGROUND_MODE || "fill";
+    }
+    if (typeof patch.PROFILE_BACKGROUND_COLOR === "string") {
+      visuals.backgroundColor = patch.PROFILE_BACKGROUND_COLOR.trim() || null;
+    }
+    if (typeof patch.LOGTIME_CALENDAR_COLOR === "string") {
+      visuals.profileColor = normalizeAccent(patch.LOGTIME_CALENDAR_COLOR);
+    }
+    myProfile = { ...myProfile, visuals };
+    invalidateUserProfile(myProfile.login);
+  }
+  refresh();
+  // Demo fixtures never persist the write, so refetching would undo the preview.
+  if (!mockMode) void loadDashboard(true);
+}
+
+let accentSaving = false;
+let accentError = "";
+
+/** Saves the accent colour (the extension's logtime calendar colour). */
+async function saveAccent(color: string): Promise<void> {
+  if (accentSaving) return;
+  const next = normalizeAccent(color);
+  accentSaving = true;
+  accentError = "";
+  refresh();
+  try {
+    await saveProfileSettings({
+      LOGTIME_CALENDAR_COLOR: next,
+      PROFILE_USE_CUSTOM_COLOR: true,
+    });
+    applyProfilePatch({
+      LOGTIME_CALENDAR_COLOR: next,
+      PROFILE_USE_CUSTOM_COLOR: true,
+    });
+  } catch {
+    accentError = "Couldn't save the accent colour. Try again.";
+  } finally {
+    accentSaving = false;
+    refresh();
+  }
+}
+
+/** Edit-mode card with the accent colour swatches (the week card uses it). */
+function accentEditBlock() {
+  const current = normalizeAccent(profileColor);
+  return html`<div class="card bg-base-100 shadow-xl mb-4" data-no-swipe>
+    <div class="card-body ft-card-tight">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex opacity-50">${svg18(PALETTE_SVG)}</span>
+        <span
+          class="flex-1 text-xs font-semibold uppercase tracking-wide opacity-60"
+          >Accent colour</span
+        >
+        ${accentSaving
+          ? html`<span class="loading loading-spinner loading-xs"></span>`
+          : ""}
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs shrink-0"
+          ?disabled=${accentSaving}
+          @click=${() => void saveAccent(PROFILE_ACCENT_DEFAULT)}
+        >
+          Default
+        </button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 px-1">
+        ${PROFILE_ACCENT_PRESETS.map((color) => {
+          const selected = color.toLowerCase() === current.toLowerCase();
+          return html`<button
+            type="button"
+            class="size-8 rounded-full border ${selected
+              ? "border-primary ring-2 ring-primary ring-offset-2 ring-offset-base-100"
+              : "border-base-300"}"
+            style="background-color:${color}"
+            aria-label="Use ${color}"
+            aria-pressed=${selected}
+            title=${color}
+            ?disabled=${accentSaving}
+            @click=${() => void saveAccent(color)}
+          ></button>`;
+        })}
+        <label class="ml-auto flex items-center gap-2 text-xs opacity-70">
+          <span class="hidden sm:inline">Custom</span>
+          <input
+            type="color"
+            class="h-8 w-12 rounded-lg border border-base-300 p-1"
+            .value=${current}
+            ?disabled=${accentSaving}
+            @change=${(e: Event) =>
+              void saveAccent((e.target as HTMLInputElement).value)}
+          />
+        </label>
+      </div>
+      <p class="px-1 text-xs opacity-60">
+        Same colour as the calendar in the extension.
+      </p>
+      ${accentError
+        ? html`<p class="px-1 text-xs text-error">${accentError}</p>`
+        : ""}
+    </div>
+  </div>`;
+}
+
 function heroCard() {
-  if (!myProfile) return heroSkeleton();
+  const profile = myProfile;
+  if (!profile) return heroSkeleton();
   const layout = getHomeLayout();
-  return profileHero(myProfile, {
+  return profileHero(profile, {
     showShare: false,
     badgeLinks: true,
     onSearch:
@@ -506,6 +642,14 @@ function heroCard() {
     },
     onEdit: toggleEdit,
     editActive: editing,
+    onCustomize: editing
+      ? (target) =>
+          openProfileEditor({
+            profile,
+            target,
+            onSaved: applyProfilePatch,
+          })
+      : undefined,
     onReset: editing
       ? () => {
           resetHomeLayout();
@@ -550,7 +694,7 @@ function projectsCard() {
 function projectStat(label: string, value: number) {
   return html`<div
     class="flex-1 flex flex-col items-center justify-center gap-0.5 rounded-lg py-2"
-    style="border:2px solid ${profileColor};background:color-mix(in oklab, ${profileColor} 12%, transparent);"
+    style="border:2px solid ${profileColor};background:color-mix(in oklab, ${profileColor} 18%, transparent);"
   >
     <span class="text-xs font-medium opacity-70">${label}</span>
     <span class="text-lg font-bold leading-none">${value}</span>
@@ -578,7 +722,7 @@ function logtimeCard() {
           }
         }}
       >
-        <h2 class="text-base font-semibold m-0">Logtime</h2>
+        <h2 class="text-base font-semibold m-0 ft-accent-text">Logtime</h2>
         <span class="ml-auto flex items-center gap-2">
           ${activeLabelBadge(
             logtimeDays,
@@ -587,7 +731,7 @@ function logtimeCard() {
             meData?.location,
           )}
           <span
-            class="size-5 flex items-center justify-center opacity-60 transition-transform ${logtimeOpen
+            class="size-5 flex items-center justify-center opacity-60 ft-accent-text transition-transform ${logtimeOpen
               ? "rotate-180"
               : ""}"
             >${svg18(CHEVRON_DOWN_SVG)}</span
@@ -921,7 +1065,7 @@ function upcomingCard() {
           class="collapse collapse-arrow ft-card-bleed bg-base-200/60 mt-3 border-t border-base-300"
           data-no-swipe
         >
-          <summary class="collapse-title text-sm font-medium">
+          <summary class="collapse-title text-sm font-medium ft-accent-text">
             Past (${pastItems.length})
           </summary>
           <div class="collapse-content">
@@ -1153,7 +1297,7 @@ function eventsCard() {
       ${upcoming.length > EVENTS_COLLAPSED_ROWS
         ? html`<button
             type="button"
-            class="btn btn-xs btn-ghost self-start"
+            class="btn btn-xs btn-ghost self-start ft-accent-text"
             @click=${toggleEventsExpanded}
           >
             ${eventsExpanded ? "Show less" : `Show all ${upcoming.length}`}
@@ -1186,7 +1330,7 @@ function eventRow(e: CalendarEvent) {
     <div
       class="w-12 min-h-14 self-stretch flex-none border-2 flex flex-col items-center justify-center ${isExam
         ? "border-error text-error"
-        : "border-primary text-primary"}"
+        : "ft-accent-border ft-accent-text"}"
       style="border-radius: var(--badge-radius);"
     >
       <span class="text-[10px] font-semibold uppercase leading-none opacity-70"
@@ -1257,7 +1401,10 @@ export function hydrateDashboardCache(): void {
   myProfile = cached.myProfile ?? null;
   upcoming = { ...cached.upcoming, items: mergeEvals(cached.upcoming.items) };
   allEvents = cached.events;
-  if (cached.profileColor) profileColor = cached.profileColor;
+  if (cached.profileColor) {
+    profileColor = normalizeAccent(cached.profileColor);
+    applyAccent(profileColor, false);
+  }
   // Only reuse the week while it is still the current one.
   if (cached.week && cached.week.start === weekKey()) {
     weekStartDate = cached.week.start;
@@ -1318,7 +1465,8 @@ export function loadDashboard(silent = false): void {
     profileRequest,
   ]).then(([m, u, ev, bl, pr]) => {
     if (bl.status === "fulfilled") {
-      profileColor = resolveProfileColor(bl.value.settings ?? {});
+      profileColor = accentFromSettings(bl.value.settings ?? {});
+      applyAccent(profileColor);
       logtimeSettings = logtimeSettingsFromBlob(bl.value.settings);
     }
     if (pr.status === "fulfilled" && pr.value) myProfile = pr.value;

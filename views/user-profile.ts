@@ -56,6 +56,14 @@ interface ProfileState {
 
 let state: ProfileState | null = null;
 
+/** Drops a cached profile so its next render refetches the visuals. */
+export function invalidateUserProfile(login: string): void {
+  const target = login.trim().toLowerCase();
+  if (!target) return;
+  cache.delete(target);
+  if (state?.login === target) state = null;
+}
+
 /** This week of the profile currently shown (loaded with the profile). */
 let week: (LogtimeWeek & { login: string }) | null = null;
 /** Login whose week fetch failed and has no cached copy to fall back to. */

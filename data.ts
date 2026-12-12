@@ -453,6 +453,27 @@ export async function updateBlob(
   if (!res.ok) throw new Error("HTTP " + res.status);
 }
 
+/**
+ * Uploads a profile picture to R2. The worker validates the type and size too;
+ * the returned URL is what `PROFILE_IMAGE_URL` / `PROFILE_BACKGROUND_URL` store.
+ */
+export async function uploadProfileImage(file: File): Promise<string> {
+  if (mockMode) return URL.createObjectURL(file);
+  const form = new FormData();
+  form.append("image", file);
+  const res = await workerFetch("/api/v1/private/image-upload", {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    const message = (await res.text().catch(() => "")).trim();
+    throw new Error(message || `HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as { url?: string };
+  if (!data.url) throw new Error("upload_failed");
+  return data.url;
+}
+
 export const sessionsList = () =>
   mockMode
     ? Promise.resolve(mock.sessions)

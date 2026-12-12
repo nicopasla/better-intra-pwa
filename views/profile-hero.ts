@@ -61,6 +61,11 @@ export interface ProfileHeroOptions {
   badges?: HeroBadges;
   /** Shows an edit button at the top-right of the banner. */
   onEdit?: () => void;
+  /**
+   * Edit mode: pencils over the avatar and the background open the profile
+   * editor, pre-scrolled to the matching section.
+   */
+  onCustomize?: (target: "avatar" | "background") => void;
   /** Shows a reset button at the top-left of the banner (edit mode). */
   onReset?: () => void;
   /** Edit mode is on: show a check instead of the pencil. */
@@ -173,7 +178,19 @@ export function profileHero(
     <div
       class="profile-hero card bg-base-100 shadow-xl mb-4 overflow-hidden relative"
     >
-      <div class="h-28 w-full" style="${heroStyle(v, accent)}"></div>
+      <div class="relative h-28 w-full" style="${heroStyle(v, accent)}">
+        ${opts.onCustomize
+          ? html`<button
+              type="button"
+              class="btn btn-circle btn-sm absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-none bg-base-100/90 shadow-md hover:bg-base-100"
+              aria-label="Edit background"
+              title="Edit background"
+              @click=${() => opts.onCustomize?.("background")}
+            >
+              ${svg18(PENCIL_SVG)}
+            </button>`
+          : ""}
+      </div>
       ${opts.onSearch
         ? html`<button
             type="button"
@@ -367,7 +384,7 @@ function avatarBlock(p: UserProfile, opts: ProfileHeroOptions): TemplateResult {
     />`;
   })();
 
-  if (!toggleable && !canEnlarge) return inner;
+  if (!toggleable && !canEnlarge && !opts.onCustomize) return inner;
 
   const enlarge = () => {
     if (canEnlarge) openImageViewer({ images: viewerImages, alt: p.login });
@@ -381,8 +398,23 @@ function avatarBlock(p: UserProfile, opts: ProfileHeroOptions): TemplateResult {
           opts.showOriginalAvatar ? "the custom" : "the original"
         } avatar, hold to enlarge`
       : "Hold to enlarge";
+  const pencil = opts.onCustomize
+    ? html`<button
+        type="button"
+        class="btn btn-circle btn-xs absolute left-1/2 top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 border-none bg-base-100/90 text-base-content shadow-md hover:bg-base-100"
+        aria-label="Edit profile picture"
+        title="Edit profile picture"
+        @pointerdown=${(e: Event) => e.stopPropagation()}
+        @click=${(e: Event) => {
+          e.stopPropagation();
+          opts.onCustomize?.("avatar");
+        }}
+      >
+        ${svg18(PENCIL_SVG)}
+      </button>`
+    : "";
   return html`<div
-    class="flex-none ${toggleable ? "cursor-pointer" : ""} ${canEnlarge
+    class="relative flex-none ${toggleable ? "cursor-pointer" : ""} ${canEnlarge
       ? "ft-long-press"
       : ""}"
     style="border-radius:${v.avatarShape === "square" ? "0" : "9999px"}"
@@ -404,11 +436,11 @@ function avatarBlock(p: UserProfile, opts: ProfileHeroOptions): TemplateResult {
       if (toggleable) toggle();
     }}
     @keydown=${(e: KeyboardEvent) => {
-      if (!toggleable) return;
+      if (!toggleable || e.target !== e.currentTarget) return;
       if (e.key === "Enter" || e.key === " ") toggle();
     }}
   >
-    ${inner}
+    ${inner} ${pencil}
   </div>`;
 }
 
@@ -424,24 +456,37 @@ function safeUrl(url: string | null): string | null {
   return trimmed.replace(/['"()\\]/g, "");
 }
 
+function safeColor(value?: string | null): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  return /^(#[0-9a-f]{3,8}|(?:rgba?|hsla?)\([\d.%\s,/-]+\))$/i.test(raw)
+    ? raw
+    : null;
+}
+
+function imageStyle(url: string, mode: string, color: string | null): string {
+  const size =
+    mode === "fit"
+      ? "contain"
+      : mode === "stretch"
+        ? "100% 100%"
+        : mode === "center" || mode === "tile"
+          ? "auto"
+          : "cover";
+  const repeat = mode === "tile" ? "repeat" : "no-repeat";
+  const position = mode === "tile" ? "top left" : "center";
+  return `background-image:url('${url}');background-size:${size};background-repeat:${repeat};background-position:${position};${color ? `background-color:${color};` : ""}`;
+}
+
 function heroStyle(v: UserVisuals, accent: string): string {
   const background = safeUrl(v.background);
+  const bgColor = safeColor(v.backgroundColor);
   const banner = safeUrl(v.banner);
-  const url = background ?? banner;
-  if (url) {
-    const mode = background ? v.backgroundMode : v.bannerMode;
-    const color = (background ? v.backgroundColor : v.bannerColor) ?? "";
-    const size =
-      mode === "fit"
-        ? "contain"
-        : mode === "stretch"
-          ? "100% 100%"
-          : mode === "center" || mode === "tile"
-            ? "auto"
-            : "cover";
-    const repeat = mode === "tile" ? "repeat" : "no-repeat";
-    const position = mode === "tile" ? "top left" : "center";
-    return `background-image:url('${url}');background-size:${size};background-repeat:${repeat};background-position:${position};${color ? `background-color:${color};` : ""}`;
-  }
+  if (background) return imageStyle(background, v.backgroundMode, bgColor);
+  // A colour picked as the background beats the extension's banner: the PWA
+  // hero is one strip, so the banner would otherwise hide it entirely.
+  if (bgColor) return `background-color:${bgColor};`;
+  if (banner)
+    return imageStyle(banner, v.bannerMode, safeColor(v.bannerColor));
   return `background-color:color-mix(in oklab, ${accent} 18%, var(--color-base-200));background-image:linear-gradient(135deg, color-mix(in oklab, ${accent} 45%, transparent), transparent);`;
 }

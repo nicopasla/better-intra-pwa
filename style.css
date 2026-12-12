@@ -1024,6 +1024,56 @@ html.ft-friends-empty body {
   --card-p: 0.75rem;
 }
 
+/* ---------------------------------------------------------------------------
+   Home accent. The profile colour (the extension's logtime calendar colour)
+   is exposed as `--ft-accent` on the dashboard and tints its chrome, so the
+   chosen accent is visible beyond the hero, week cells and project stats.
+   --------------------------------------------------------------------------- */
+.ft-home {
+  --ft-accent-soft: color-mix(in oklab, var(--ft-accent) 16%, transparent);
+  --ft-accent-border: color-mix(in oklab,
+      var(--ft-accent) 42%,
+      var(--color-base-300));
+  --ft-accent-ink: color-mix(in oklab,
+      var(--ft-accent) 68%,
+      var(--color-base-content));
+}
+
+.ft-home .card {
+  border: 1px solid var(--ft-accent-border);
+}
+
+.ft-home .card-title {
+  color: var(--ft-accent-ink);
+}
+
+.ft-home .ft-accent-text {
+  color: var(--ft-accent-ink);
+}
+
+.ft-home .ft-accent-border {
+  border-color: var(--ft-accent-border);
+}
+
+.ft-home .ft-accent-soft {
+  background: var(--ft-accent-soft);
+}
+
+.ft-home .ft-accent-btn {
+  background: var(--ft-accent);
+  border-color: var(--ft-accent);
+  color: var(--ft-accent-content);
+}
+
+.ft-home .count-tabs.eval-tabs .tab-btn {
+  color: var(--ft-accent-ink);
+}
+
+.ft-home .count-tabs.eval-tabs .tab-btn.active {
+  background: var(--ft-accent);
+  color: var(--ft-accent-content);
+}
+
 
 /* Home edit mode: tappable hero badges. */
 .ft-badge-toggle {

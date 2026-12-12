@@ -164,7 +164,7 @@ export function transitView(props: TransitViewProps): unknown {
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="badge h-8 gap-1.5 rounded-full px-2.5 cursor-pointer"
+          class="badge h-8 gap-1.5 rounded-full px-2.5 cursor-pointer ft-accent-soft ft-accent-text"
           aria-label="Transit departures — refresh${board
             ? ` (last update ${boardAge(board.updatedAt)})`
             : ""}"
@@ -188,7 +188,7 @@ export function transitView(props: TransitViewProps): unknown {
               type="button"
               class="btn btn-xs ml-auto ${picking
                 ? "btn-success"
-                : "btn-primary"}"
+                : "ft-accent-btn"}"
               aria-pressed="${picking ? "true" : "false"}"
               @click=${onTogglePicker}
             >

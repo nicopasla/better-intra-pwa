@@ -9,6 +9,7 @@ import {
   setSessionExpiredHandler,
 } from "./api.ts";
 import { initTheme, syncThemeFromCloud } from "./theme.ts";
+import { initAccent } from "./lib/accent.ts";
 import {
   badgeUrlFor,
   initCampusBadges,
@@ -544,6 +545,7 @@ async function boot(): Promise<void> {
   render(html`<div class="p-4">${loadingScreen()}</div>`, app());
   void registerServiceWorker();
   initTheme();
+  initAccent();
   initCampusBadges();
   initConnectivityIndicator();
   initInstall();
