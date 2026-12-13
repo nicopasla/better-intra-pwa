@@ -608,12 +608,12 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
               </label>
             </div>
             ${historyRow()}
-            <div class="join mt-3 w-full">
+            <div class="join mt-3 w-full overflow-hidden">
               ${BACKGROUND_MODES.map(
                 ([value, label]) => html`<input
                   type="radio"
                   name="ft-profile-bg-mode"
-                  class="btn join-item flex-1"
+                  class="btn btn-sm join-item min-w-0 flex-1 px-2 text-xs"
                   aria-label="${label}"
                   .checked=${state.backgroundMode === value}
                   @change=${() => update({ backgroundMode: value })}
