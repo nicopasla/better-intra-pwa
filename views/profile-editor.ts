@@ -344,7 +344,10 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
         class="size-8 shrink-0 rounded-lg border border-base-300 text-xs font-bold opacity-50 hover:opacity-100"
         title="Clear history"
         aria-label="Clear image history"
-        @click=${() => update({ history: [] })}
+        @click=${() => {
+          if (!confirm("Clear the link history?")) return;
+          update({ history: [] });
+        }}
       >
         ✕
       </button>
@@ -463,7 +466,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
           >
           <button
             type="button"
-            class="btn btn-ghost btn-xs shrink-0"
+            class="btn btn-outline btn-xs shrink-0"
             ?disabled=${state.saving || Boolean(state.uploading) || !state.avatar}
             @click=${() => update({ avatar: "" })}
           >
