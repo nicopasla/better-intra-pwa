@@ -383,7 +383,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
       )}
       <button
         type="button"
-        class="size-8 shrink-0 rounded-lg border border-base-300 text-xs font-bold opacity-50 hover:opacity-100"
+        class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-base-300 opacity-50 hover:opacity-100"
         title="Clear history"
         aria-label="Clear image history"
         @click=${() => {
@@ -391,7 +391,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
           update({ history: [] });
         }}
       >
-        ✕
+        ${unsafeHTML(X_SVG.replace("<svg", '<svg width="22" height="22"'))}
       </button>
     </div>`;
   };
