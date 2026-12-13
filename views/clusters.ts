@@ -2,6 +2,7 @@ import { html } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import USER_GROUP_SVG from "../assets/user-round-group.svg?raw";
 import USER_SEARCH_SVG from "../assets/user-search.svg?raw";
+import FRIENDS_SVG from "../assets/friends.svg?raw";
 import FRIEND_SVG from "../assets/face-slightly-smiling-plus.svg?raw";
 import MAXIMIZE_SVG from "../assets/maximize.svg?raw";
 import MINIMIZE_SVG from "../assets/minimize.svg?raw";
@@ -10,7 +11,7 @@ import USBC_SVG from "../assets/usbc.svg?raw";
 import WARNING_SVG from "../assets/triangle-exclamation.svg?raw";
 import MAP_SVG from "../assets/map.svg?raw";
 import CIRCLE_QUESTION_SVG from "../assets/circle-question-mark.svg?raw";
-import { currentTab, navigate } from "../shell.ts";
+import { currentTab, navigate, navigateToSeat } from "../shell.ts";
 import { getSession } from "../api.ts";
 import { getBlob } from "../data.ts";
 import { refresh } from "../refresh.ts";
@@ -201,6 +202,120 @@ export function clustersView(): unknown {
   `;
 }
 
+function isWifiHost(host: string): boolean {
+  return (host || "").trim().toLowerCase().startsWith("wifi-");
+}
+
+function activeAvatarSrc(entry: OccupancyEntry): string {
+  return (
+    (showCustomAvatars() ? customAvatarUrl(entry.custom_avatar) : null) ??
+    entry.avatar_url ??
+    (mockMode ? entry.cdn_uri : null) ??
+    initialAvatarDataUrl(entry.login)
+  );
+}
+
+/** Connected users, sorted as configured. */
+function visibleActiveUsers(): OccupancyEntry[] {
+  return sortActiveUsers(
+    entries,
+    sortState.mode,
+    sortState.nameDir,
+    sortState.sinceDir,
+  );
+}
+
+const activeChipStyle =
+  "border:1px solid var(--color-info);background:color-mix(in oklab, var(--color-info) 15%, transparent);color:var(--color-info);border-radius:var(--radius-field);";
+
+function activeCard(entry: OccupancyEntry): unknown {
+  const login = entry.login;
+  const loginKey = login.trim().toLowerCase();
+  const friend = loginKey !== sessionLogin() && friends.has(loginKey);
+  const wifi = isWifiHost(entry.host);
+  const since = new Date(entry.begin_at);
+  const valid = Boolean(entry.begin_at) && !Number.isNaN(since.getTime());
+  const time = valid
+    ? since.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+    : "—";
+  const ago = valid ? formatTimeAgo(since.getTime()) : "—";
+  const avatar = activeAvatarSrc(entry);
+  const fallback = initialAvatarDataUrl(login);
+
+  return html`<div
+    class="flex min-w-0 flex-col items-center gap-1.5 rounded-xl bg-base-200 p-2 text-center"
+  >
+    <a
+      href="#/u/${login}"
+      class="relative block shrink-0 leading-none no-underline"
+      aria-label="Open ${login}'s profile"
+    >
+      <img
+        class="size-16 rounded-full object-cover bg-base-300 skeleton ${friend
+          ? "ring-2 ring-info"
+          : ""}"
+        src=${avatar}
+        alt=""
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        @load=${avatarLoaded}
+        @error=${(e: Event) => {
+          const img = e.target as HTMLImageElement;
+          if (!img.isConnected || img.dataset.fallbackSet) return;
+          img.dataset.fallbackSet = "1";
+          img.src = fallback;
+        }}
+      />
+      ${friend
+        ? html`<span
+            class="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-info text-info-content ring-2 ring-base-200"
+            title="Friend"
+            aria-label="Friend"
+            >${unsafeHTML(
+              FRIENDS_SVG.replace(
+                "<svg",
+                '<svg fill="currentColor" width="12" height="12"',
+              ),
+            )}</span
+          >`
+        : ""}
+    </a>
+    <a
+      href="#/u/${login}"
+      class="w-full truncate text-sm font-bold text-base-content no-underline"
+      >${login}</a
+    >
+    <div class="flex w-full flex-wrap items-center justify-center gap-1">
+      ${wifi
+        ? html`<span
+            class="max-w-full truncate px-1.5 py-0.5 text-[10px] font-semibold"
+            style="${activeChipStyle}"
+            title="Connected over Wi-Fi · since ${time}"
+            >Wi-Fi</span
+          >`
+        : html`<button
+            type="button"
+            class="max-w-full truncate px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+            style="${activeChipStyle}"
+            title="Show this seat on the map"
+            @click=${() => navigateToSeat(entry.host)}
+          >
+            ${entry.host}
+          </button>`}
+      <span
+        class="px-1.5 py-0.5 text-[10px] font-semibold tabular-nums"
+        style="${activeChipStyle}"
+        title="Connected since ${time}"
+        >${ago}</span
+      >
+    </div>
+  </div>`;
+}
+
 function activeList(): unknown {
   if (loading && entries.length === 0) return rowSkeleton(7);
   if (error && entries.length === 0) {
@@ -214,83 +329,16 @@ function activeList(): unknown {
       </button>
     </div>`;
   }
-  if (entries.length === 0) {
-    return html`<div class="flex justify-center py-12 px-6 text-sm opacity-60">
-      No one is online right now.
-    </div>`;
-  }
-  const sorted = sortActiveUsers(
-    entries,
-    sortState.mode,
-    sortState.nameDir,
-    sortState.sinceDir,
-  );
-  return html`
-    <ul class="flex flex-col divide-y divide-base-300 px-4">
-      ${sorted.map((e) => row(e))}
-    </ul>
-  `;
-}
-
-function durationLabel(ts: number): string {
-  const mins = Math.max(0, Math.round((Date.now() - ts) / 60_000));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return h > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${m}m`;
-}
-
-function row(e: OccupancyEntry): unknown {
-  const since = new Date(e.begin_at);
-  const time = since.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  const tooltip = e.begin_at
-    ? `since ${time} · ${durationLabel(since.getTime())}`
-    : "";
-  const fallbackAvatar = initialAvatarDataUrl(e.login);
-  const avatar =
-    (showCustomAvatars() ? customAvatarUrl(e.custom_avatar) : null) ??
-    e.avatar_url ??
-    (mockMode ? e.cdn_uri : null) ??
-    fallbackAvatar;
-  return html`
-    <li>
-      <div class="flex items-center gap-3 py-2">
-        <a
-          href="#/u/${e.login}"
-          class="flex items-center gap-3 flex-1 min-w-0 no-underline text-base-content"
-        >
-          <img
-            class="size-10 rounded-full object-cover shrink-0 bg-base-200 skeleton"
-            src="${avatar}"
-            alt="${e.login}"
-            loading="lazy"
-            referrerpolicy="no-referrer"
-            @load=${avatarLoaded}
-            @error=${(ev: Event) => {
-              const img = ev.target as HTMLImageElement;
-              if (!img.isConnected || img.dataset.fallbackSet) return;
-              img.dataset.fallbackSet = "1";
-              img.src = fallbackAvatar;
-            }}
-          />
-          <div class="flex-1 min-w-0">
-            <div class="font-semibold line-clamp-2 break-words">
-              ${e.name || e.login}
-            </div>
-            <div class="text-xs text-base-content/80 truncate">${e.login}</div>
-          </div>
-        </a>
-        <span
-          class="badge badge-success badge-lg shrink-0"
-          data-tip="${tooltip}"
-          >${e.host}</span
-        >
-      </div>
-    </li>
-  `;
+  const visible = visibleActiveUsers();
+  return html`<div class="flex flex-col">
+    ${visible.length === 0
+      ? html`<div class="px-6 py-12 text-center text-sm opacity-60">
+          No one is online right now.
+        </div>`
+      : html`<div class="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3">
+          ${visible.map((entry) => activeCard(entry))}
+        </div>`}
+  </div>`;
 }
 
 function seatedEntries(map: ClusterMapDef): OccupancyEntry[] {
@@ -539,8 +587,7 @@ function mapView(map: ClusterMapDef): unknown {
   const usable = usableSeats(map);
   const mapButtonClass =
     "btn btn-sm size-10 border-none p-0 shadow-sm backdrop-blur-sm active:scale-95";
-  const mapButtonLook =
-    "bg-base-100/70 text-base-content hover:bg-base-100";
+  const mapButtonLook = "bg-base-100/70 text-base-content hover:bg-base-100";
   return html`
     <div
       class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
