@@ -459,7 +459,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
     const shape =
       profile.visuals.avatarShape === "square" ? "0" : "9999px";
     return html`
-      <section class="rounded-box border border-base-300 p-3">
+      <div class="flex flex-col gap-2">
         <div class="mb-2 flex items-center justify-between gap-2">
           <span class="text-sm font-semibold uppercase tracking-wide opacity-60"
             >Profile picture</span
@@ -551,12 +551,12 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
               </p>
             </div>`
           : ""}
-      </section>
+      </div>
     `;
   };
 
   const backgroundSection = () => html`
-    <section class="rounded-box border border-base-300 p-3">
+    <div class="flex flex-col gap-2">
       <div class="mb-2 text-sm font-semibold uppercase tracking-wide opacity-60">
         Background
       </div>
@@ -647,7 +647,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
           : html`<p class="mt-3 text-xs opacity-60">
               The accent colour is used when no background is set.
             </p>`}
-    </section>
+    </div>
   `;
 
   const draw = () => {
@@ -662,9 +662,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
         <div
           class="bg-base-100 text-base-content flex max-h-[88vh] flex-col overflow-hidden rounded-2xl shadow-2xl"
         >
-          <div
-            class="flex items-center justify-between gap-3 border-b border-base-300 px-4 py-3"
-          >
+          <div class="flex items-center justify-between gap-3 px-4 py-3">
             <div class="min-w-0">
               <div class="truncate font-bold">
                 ${target === "avatar" ? "Profile picture" : "Background"}
