@@ -26,7 +26,7 @@ export function accentPicker({
     value !== null &&
     ACCENT_PRESETS.some((color) => color.toLowerCase() === value);
   return html`<div class="flex flex-wrap items-start justify-center gap-2.5">
-    <div class="flex flex-col items-center gap-1">
+    <div class="flex flex-col items-center gap-1.5">
       <button
         type="button"
         class="size-8 rounded-full border ${value === null
@@ -60,7 +60,7 @@ export function accentPicker({
         ></button>
       </div>`;
     })}
-    <div class="flex flex-col items-center gap-1">
+    <div class="flex flex-col items-center gap-1.5">
       <label
         class="relative size-8 cursor-pointer rounded-full border ${current !==
           null && !isPreset
