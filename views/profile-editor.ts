@@ -502,19 +502,6 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
       profile.visuals.avatarShape === "square" ? "0" : "9999px";
     return html`
       <div class="flex flex-col gap-2">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <span class="text-sm font-semibold uppercase tracking-wide opacity-60"
-            >Profile picture</span
-          >
-          <button
-            type="button"
-            class="btn btn-outline btn-xs shrink-0"
-            ?disabled=${state.saving || Boolean(state.uploading) || !state.avatar}
-            @click=${() => update({ avatar: "" })}
-          >
-            Use 42 photo
-          </button>
-        </div>
         <div class="flex gap-2">
           <input
             type="url"
@@ -601,9 +588,6 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
 
   const backgroundSection = () => html`
     <div class="flex flex-col gap-2">
-      <div class="mb-2 text-sm font-semibold uppercase tracking-wide opacity-60">
-        Background
-      </div>
       <div class="join w-full">
         ${(
           [
@@ -705,7 +689,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
         <div
           class="bg-base-100 text-base-content flex max-h-[88vh] flex-col overflow-hidden rounded-2xl shadow-2xl"
         >
-          <div class="flex items-center justify-between gap-3 px-4 py-3">
+          <div class="flex items-center justify-between gap-3 bg-base-100 px-4 py-3">
             <div class="min-w-0">
               <div class="truncate font-bold">
                 ${target === "avatar" ? "Profile picture" : "Background"}
@@ -727,39 +711,46 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
           </div>
 
           <div
-            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
+            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-base-100 px-4 py-4"
           >
-            <div class="overflow-hidden rounded-xl border border-base-300">
-              <div class="h-24 w-full" style="${backgroundStyle(
-                state,
-                profile.visuals.banner,
-              )}"></div>
-              <div class="flex items-end gap-3 px-3 pb-3">
-                <div
-                  id="ft-avatar-hero-preview"
-                  class="-mt-8 size-16 shrink-0 overflow-hidden rounded-full ring-4 ring-base-100 ${avatarPreview
-                    ? ""
-                    : "bg-base-300 flex items-center justify-center text-xl font-bold"}"
-                  style="${avatarPreview
-                    ? `background-image:url('${avatarPreview}');background-size:${custom
-                        ? `${state.avatarScale}%`
-                        : "cover"};background-position:${custom
-                        ? `${state.avatarPosX}% ${state.avatarPosY}%`
-                        : "center"};`
-                    : ""}"
+            ${target === "background"
+              ? html`<div
+                  class="overflow-hidden rounded-xl border border-base-300 bg-base-100"
                 >
-                  ${avatarPreview
-                    ? ""
-                    : (profile.login || "?").trim().charAt(0).toUpperCase()}
-                </div>
-                <div class="min-w-0 pb-1">
-                  <div class="truncate text-sm font-semibold">
-                    ${profile.displayName}
+                  <div
+                    class="h-24 w-full"
+                    style="${backgroundStyle(state, profile.visuals.banner)}"
+                  ></div>
+                  <div class="flex items-end gap-3 px-3 pb-3">
+                    <div
+                      id="ft-avatar-hero-preview"
+                      class="-mt-8 size-16 shrink-0 overflow-hidden rounded-full ring-4 ring-base-100 ${avatarPreview
+                        ? ""
+                        : "bg-base-300 flex items-center justify-center text-xl font-bold"}"
+                      style="${avatarPreview
+                        ? `background-image:url('${avatarPreview}');background-size:${custom
+                            ? `${state.avatarScale}%`
+                            : "cover"};background-position:${custom
+                            ? `${state.avatarPosX}% ${state.avatarPosY}%`
+                            : "center"};`
+                        : ""}"
+                    >
+                      ${avatarPreview
+                        ? ""
+                        : (profile.login || "?")
+                            .trim()
+                            .charAt(0)
+                            .toUpperCase()}
+                    </div>
+                    <div class="min-w-0 pb-1">
+                      <div class="truncate text-sm font-semibold">
+                        ${profile.displayName}
+                      </div>
+                      <div class="truncate text-xs opacity-60">Preview</div>
+                    </div>
                   </div>
-                  <div class="truncate text-xs opacity-60">Preview</div>
-                </div>
-              </div>
-            </div>
+                </div>`
+              : ""}
 
             ${target === "avatar" ? pictureSection() : backgroundSection()}
 
