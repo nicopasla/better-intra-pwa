@@ -291,12 +291,23 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
     };
   };
 
-  const applyAvatarPosition = (): void => {
+  const applyAvatarStyle = (): void => {
     const position = `${state.avatarPosX}% ${state.avatarPosY}%`;
+    const size = `${state.avatarScale}%`;
     for (const id of ["ft-avatar-editor-preview", "ft-avatar-hero-preview"]) {
       const el = dialog.querySelector<HTMLElement>(`#${id}`);
-      if (el) el.style.backgroundPosition = position;
+      if (!el) continue;
+      el.style.backgroundPosition = position;
+      el.style.backgroundSize = size;
     }
+    const value = dialog.querySelector<HTMLElement>("#ft-avatar-scale-value");
+    if (value) value.textContent = `${state.avatarScale}%`;
+    const zoomOut =
+      dialog.querySelector<HTMLButtonElement>("#ft-avatar-zoom-out");
+    if (zoomOut) zoomOut.disabled = state.avatarScale <= AVATAR_SCALE_MIN;
+    const zoomIn =
+      dialog.querySelector<HTMLButtonElement>("#ft-avatar-zoom-in");
+    if (zoomIn) zoomIn.disabled = state.avatarScale >= AVATAR_SCALE_MAX;
   };
 
   let dragFrame = 0;
@@ -304,7 +315,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
     if (dragFrame) return;
     dragFrame = requestAnimationFrame(() => {
       dragFrame = 0;
-      applyAvatarPosition();
+      applyAvatarStyle();
     });
   };
 
@@ -328,7 +339,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
       cancelAnimationFrame(dragFrame);
       dragFrame = 0;
     }
-    applyAvatarPosition();
+    applyAvatarStyle();
     const el = event.currentTarget as HTMLElement;
     if (el.hasPointerCapture?.(event.pointerId)) {
       el.releasePointerCapture(event.pointerId);
@@ -336,12 +347,20 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
   };
 
   const zoomAvatar = (delta: number): void => {
-    update({
-      avatarScale: Math.max(
-        AVATAR_SCALE_MIN,
-        Math.min(AVATAR_SCALE_MAX, state.avatarScale + delta),
-      ),
-    });
+    state.avatarScale = Math.max(
+      AVATAR_SCALE_MIN,
+      Math.min(AVATAR_SCALE_MAX, state.avatarScale + delta),
+    );
+    // Update the image in place; a full re-render flashes on iOS.
+    applyAvatarStyle();
+  };
+
+  const centerAvatar = (): void => {
+    state.avatarPosX = 50;
+    state.avatarPosY = 50;
+    // Position was only updated on the element while dragging, so write it
+    // directly; a lit re-render would compare equal to its stale template.
+    applyAvatarStyle();
   };
 
   const pickHistory = (url: string): void => {
@@ -521,7 +540,6 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
             />
           </label>
         </div>
-        ${historyRow()}
         ${custom
           ? html`<div class="mt-3 flex flex-col items-center gap-2">
               <div
@@ -534,12 +552,12 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
                 @pointerup=${endDrag}
                 @pointercancel=${endDrag}
               ></div>
-              <div class="flex w-full items-center gap-2">
-                <span class="shrink-0 text-xs opacity-60">Zoom</span>
-                <div class="join flex-1">
+              <div class="flex w-full items-center justify-center gap-2">
+                <div class="join w-40">
                   <button
+                    id="ft-avatar-zoom-out"
                     type="button"
-                    class="btn join-item flex-1"
+                    class="btn btn-sm join-item flex-1"
                     aria-label="Zoom out"
                     ?disabled=${state.avatarScale <= AVATAR_SCALE_MIN}
                     @click=${() => zoomAvatar(-AVATAR_SCALE_STEP)}
@@ -547,14 +565,16 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
                     −
                   </button>
                   <div
-                    class="btn join-item pointer-events-none flex-1 font-mono"
+                    id="ft-avatar-scale-value"
+                    class="btn btn-sm join-item pointer-events-none flex-1 font-mono"
                     aria-live="polite"
                   >
                     ${state.avatarScale}%
                   </div>
                   <button
+                    id="ft-avatar-zoom-in"
                     type="button"
-                    class="btn join-item flex-1"
+                    class="btn btn-sm join-item flex-1"
                     aria-label="Zoom in"
                     ?disabled=${state.avatarScale >= AVATAR_SCALE_MAX}
                     @click=${() => zoomAvatar(AVATAR_SCALE_STEP)}
@@ -564,8 +584,8 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
                 </div>
                 <button
                   type="button"
-                  class="btn btn-ghost btn-xs shrink-0"
-                  @click=${() => update({ avatarPosX: 50, avatarPosY: 50 })}
+                  class="btn btn-outline btn-sm shrink-0"
+                  @click=${centerAvatar}
                 >
                   Center
                 </button>
@@ -634,7 +654,6 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
                 />
               </label>
             </div>
-            ${historyRow()}
             <div class="join mt-3 w-full overflow-hidden">
               ${BACKGROUND_MODES.map(
                 ([value, label]) => html`<input
@@ -748,6 +767,16 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
               ? html`<div class="alert alert-error alert-soft py-2 text-sm">
                   ${state.error}
                 </div>`
+              : ""}
+            ${state.history.length > 0
+              ? html`<details
+                  class="collapse collapse-arrow rounded-box border border-base-300"
+                >
+                  <summary class="collapse-title text-sm font-medium">
+                    Link history
+                  </summary>
+                  <div class="collapse-content">${historyRow()}</div>
+                </details>`
               : ""}
           </div>
 
