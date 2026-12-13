@@ -291,6 +291,23 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
     };
   };
 
+  const applyAvatarPosition = (): void => {
+    const position = `${state.avatarPosX}% ${state.avatarPosY}%`;
+    for (const id of ["ft-avatar-editor-preview", "ft-avatar-hero-preview"]) {
+      const el = dialog.querySelector<HTMLElement>(`#${id}`);
+      if (el) el.style.backgroundPosition = position;
+    }
+  };
+
+  let dragFrame = 0;
+  const scheduleAvatarPosition = (): void => {
+    if (dragFrame) return;
+    dragFrame = requestAnimationFrame(() => {
+      dragFrame = 0;
+      applyAvatarPosition();
+    });
+  };
+
   const moveDrag = (event: PointerEvent): void => {
     if (!dragging) return;
     event.preventDefault();
@@ -298,14 +315,20 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
     const speed = 10000 / dragging.scale;
     const dx = ((event.clientX - dragging.x) / dragging.size) * speed;
     const dy = ((event.clientY - dragging.y) / dragging.size) * speed;
-    update({
-      avatarPosX: clampPercent(dragging.posX + sign * dx),
-      avatarPosY: clampPercent(dragging.posY + sign * dy),
-    });
+    state.avatarPosX = clampPercent(dragging.posX + sign * dx);
+    state.avatarPosY = clampPercent(dragging.posY + sign * dy);
+    // Move only the background position: re-rendering the whole sheet on every
+    // pointermove makes iOS flash the image.
+    scheduleAvatarPosition();
   };
 
   const endDrag = (event: PointerEvent): void => {
     dragging = null;
+    if (dragFrame) {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+    }
+    applyAvatarPosition();
     const el = event.currentTarget as HTMLElement;
     if (el.hasPointerCapture?.(event.pointerId)) {
       el.releasePointerCapture(event.pointerId);
@@ -502,6 +525,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
         ${custom
           ? html`<div class="mt-3 flex flex-col items-center gap-2">
               <div
+                id="ft-avatar-editor-preview"
                 class="relative size-40 shrink-0 overflow-hidden border-2 border-base-300"
                 style="border-radius:${shape};background-image:url('${custom}');background-size:${state.avatarScale}%;background-position:${state.avatarPosX}% ${state.avatarPosY}%;background-repeat:no-repeat;background-color:${profile
                   .visuals.avatarBg || "transparent"};touch-action:none;cursor:grab;"
@@ -693,6 +717,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
               )}"></div>
               <div class="flex items-end gap-3 px-3 pb-3">
                 <div
+                  id="ft-avatar-hero-preview"
                   class="-mt-8 size-16 shrink-0 overflow-hidden rounded-full ring-4 ring-base-100 ${avatarPreview
                     ? ""
                     : "bg-base-300 flex items-center justify-center text-xl font-bold"}"
