@@ -694,9 +694,6 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
               <div class="truncate font-bold">
                 ${target === "avatar" ? "Profile picture" : "Background"}
               </div>
-              <div class="truncate text-xs opacity-60">
-                ${profile.login} · synced with the extension
-              </div>
             </div>
             <button
               type="button"
@@ -711,7 +708,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
           </div>
 
           <div
-            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-base-100 px-4 py-4"
+            class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-base-100 px-4 pt-2 pb-4"
           >
             ${target === "background"
               ? html`<div
