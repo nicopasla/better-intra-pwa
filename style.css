@@ -1080,14 +1080,14 @@ html.ft-friends-empty body {
   border-right: 1.5px solid color-mix(in oklab,
       var(--color-primary) 55%,
       var(--color-base-300));
-  border-radius: 0 var(--radius-box) 0 var(--radius-box);
+  border-radius: 0 var(--radius-box) 0 calc(var(--radius-box) - 2px);
 }
 
 .ft-hero-corner-right {
   border-left: 1.5px solid color-mix(in oklab,
       var(--color-primary) 55%,
       var(--color-base-300));
-  border-radius: var(--radius-box) 0 var(--radius-box) 0;
+  border-radius: var(--radius-box) 0 calc(var(--radius-box) - 2px) 0;
 }
 
 /* Floating corner controls anchored to a card's top-left corner. */
@@ -1099,7 +1099,7 @@ html.ft-friends-empty body {
   border-bottom: 1.5px solid color-mix(in oklab,
       var(--color-primary) 55%,
       var(--color-base-300));
-  border-radius: var(--radius-box) 0 var(--radius-box) 0;
+  border-radius: calc(var(--radius-box) - 2px) 0 var(--radius-box) 0;
 }
 
 .ft-home .card-title {
