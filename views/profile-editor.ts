@@ -1,7 +1,7 @@
 import { html, render } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import type { UserProfile } from "../data.ts";
-import { updateBlob, uploadProfileImage } from "../data.ts";
+import { getBlob, updateBlob, uploadProfileImage } from "../data.ts";
 import { ACCENT_DEFAULT } from "../lib/accent.ts";
 import { lockScroll, unlockScroll } from "../lib/scroll-lock.ts";
 import { mockMode } from "../mock.ts";
@@ -13,9 +13,14 @@ export type ProfileEditTarget = "avatar" | "background";
 export interface ProfileVisualPatch {
   [key: string]: unknown;
   PROFILE_IMAGE_URL?: string;
+  PROFILE_IMAGE_HISTORY?: string[];
+  PROFILE_AVATAR_POSITION_X?: number;
+  PROFILE_AVATAR_POSITION_Y?: number;
+  PROFILE_AVATAR_SCALE?: number;
   PROFILE_BACKGROUND_URL?: string;
   PROFILE_BACKGROUND_MODE?: string;
   PROFILE_BACKGROUND_COLOR?: string;
+  PROFILE_BACKGROUND_HISTORY?: string[];
   LOGTIME_CALENDAR_COLOR?: string;
   PROFILE_USE_CUSTOM_COLOR?: boolean;
 }
@@ -47,16 +52,25 @@ const IMAGE_TYPES = [
 ];
 
 const MAX_IMAGE_BYTES = 7 * 1024 * 1024;
+const HISTORY_LIMIT = 10;
+const AVATAR_SCALE_MIN = 50;
+const AVATAR_SCALE_MAX = 200;
+const AVATAR_SCALE_STEP = 5;
 
 type BackgroundKind = "image" | "color" | "none";
 
 interface EditorState {
   avatar: string;
+  avatarPosX: number;
+  avatarPosY: number;
+  avatarScale: number;
   backgroundKind: BackgroundKind;
   background: string;
   backgroundMode: string;
   backgroundColor: string;
   accent: string;
+  /** Previously used URLs for the open target, newest first. */
+  history: string[];
   uploading: "" | "avatar" | "background";
   saving: boolean;
   error: string;
@@ -86,6 +100,30 @@ function safeHttpUrl(value: string | null | undefined): string | null {
     return null;
   }
 }
+
+/** Valid, unique http(s) URLs from a cloud history array. */
+function parseHistory(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    const url = safeHttpUrl(typeof item === "string" ? item : null);
+    if (url && !out.includes(url)) out.push(url);
+    if (out.length >= HISTORY_LIMIT) break;
+  }
+  return out;
+}
+
+/** Puts `url` first in the history (deduped, capped). */
+function withUrl(history: string[], url: string | null): string[] {
+  if (!url) return history;
+  return [url, ...history.filter((item) => item !== url)].slice(
+    0,
+    HISTORY_LIMIT,
+  );
+}
+
+const clampPercent = (value: number): number =>
+  Math.round(Math.max(0, Math.min(100, value)));
 
 function accentGradient(accent: string): string {
   return `background-color:color-mix(in oklab, ${accent} 18%, var(--color-base-200));background-image:linear-gradient(135deg, color-mix(in oklab, ${accent} 45%, transparent), transparent);`;
@@ -165,6 +203,15 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
   const accent = hex6(v.profileColor, ACCENT_DEFAULT);
   const state: EditorState = {
     avatar: v.customAvatar ?? "",
+    avatarPosX: typeof v.avatarPosX === "number" ? v.avatarPosX : 50,
+    avatarPosY: typeof v.avatarPosY === "number" ? v.avatarPosY : 50,
+    avatarScale:
+      typeof v.avatarScale === "number"
+        ? Math.max(
+            AVATAR_SCALE_MIN,
+            Math.min(AVATAR_SCALE_MAX, v.avatarScale),
+          )
+        : 100,
     backgroundKind: v.background
       ? "image"
       : v.backgroundColor
@@ -174,6 +221,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
     backgroundMode: v.backgroundMode || "fill",
     backgroundColor: hex6(v.backgroundColor, accent),
     accent,
+    history: [],
     uploading: "",
     saving: false,
     error: "",
@@ -195,6 +243,112 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
   const update = (changes: Partial<EditorState>) => {
     Object.assign(state, changes);
     draw();
+  };
+
+  const historyKey =
+    target === "avatar"
+      ? "PROFILE_IMAGE_HISTORY"
+      : "PROFILE_BACKGROUND_HISTORY";
+
+  const currentUrl = (): string | null =>
+    safeHttpUrl(target === "avatar" ? state.avatar : state.background);
+
+  let historyLoaded = false;
+  const loadHistory = async (): Promise<void> => {
+    try {
+      const blob = await getBlob();
+      const settings = blob.settings as Record<string, unknown>;
+      const merged = withUrl(parseHistory(settings[historyKey]), currentUrl());
+      if (historyLoaded || !dialog.isConnected) return;
+      historyLoaded = true;
+      update({ history: merged });
+    } catch {
+      historyLoaded = true;
+    }
+  };
+
+  let dragging: {
+    x: number;
+    y: number;
+    posX: number;
+    posY: number;
+    scale: number;
+    size: number;
+  } | null = null;
+
+  const startDrag = (event: PointerEvent): void => {
+    if (!safeHttpUrl(state.avatar)) return;
+    const el = event.currentTarget as HTMLElement;
+    event.preventDefault();
+    el.setPointerCapture?.(event.pointerId);
+    dragging = {
+      x: event.clientX,
+      y: event.clientY,
+      posX: state.avatarPosX,
+      posY: state.avatarPosY,
+      scale: state.avatarScale,
+      size: el.clientWidth || 1,
+    };
+  };
+
+  const moveDrag = (event: PointerEvent): void => {
+    if (!dragging) return;
+    event.preventDefault();
+    const sign = dragging.scale < 100 ? 1 : -1;
+    const speed = 10000 / dragging.scale;
+    const dx = ((event.clientX - dragging.x) / dragging.size) * speed;
+    const dy = ((event.clientY - dragging.y) / dragging.size) * speed;
+    update({
+      avatarPosX: clampPercent(dragging.posX + sign * dx),
+      avatarPosY: clampPercent(dragging.posY + sign * dy),
+    });
+  };
+
+  const endDrag = (event: PointerEvent): void => {
+    dragging = null;
+    const el = event.currentTarget as HTMLElement;
+    if (el.hasPointerCapture?.(event.pointerId)) {
+      el.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const zoomAvatar = (delta: number): void => {
+    update({
+      avatarScale: Math.max(
+        AVATAR_SCALE_MIN,
+        Math.min(AVATAR_SCALE_MAX, state.avatarScale + delta),
+      ),
+    });
+  };
+
+  const pickHistory = (url: string): void => {
+    if (target === "avatar") update({ avatar: url });
+    else update({ background: url, backgroundKind: "image" });
+  };
+
+  const historyRow = () => {
+    if (state.history.length === 0) return "";
+    return html`<div class="mt-2 flex flex-wrap items-center gap-1.5">
+      ${state.history.map(
+        (url) => html`<button
+          type="button"
+          class="size-8 shrink-0 rounded-lg border border-base-300 bg-cover bg-center"
+          style="background-image:url('${url}');background-size:cover;background-position:center;"
+          title=${url}
+          aria-label="Use ${url}"
+          @click=${() => pickHistory(url)}
+        ></button>`,
+      )}
+      <button
+        type="button"
+        class="size-8 shrink-0 rounded-lg border border-base-300 text-xs font-bold opacity-50 hover:opacity-100"
+        title="Clear history"
+        aria-label="Clear image history"
+        @click=${() => update({ history: [] })}
+      >
+        ✕
+      </button>
+    </div>`;
   };
 
   const upload = async (
@@ -231,17 +385,38 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
   /** Builds only the patch for the open target. */
   const buildPatch = (): ProfileVisualPatch => {
     if (target === "avatar") {
-      return { PROFILE_IMAGE_URL: state.avatar.trim() };
+      const avatar = state.avatar.trim();
+      const patch: ProfileVisualPatch = {
+        PROFILE_IMAGE_URL: avatar,
+        PROFILE_AVATAR_POSITION_X: state.avatarPosX,
+        PROFILE_AVATAR_POSITION_Y: state.avatarPosY,
+        PROFILE_AVATAR_SCALE: state.avatarScale,
+      };
+      if (avatar) {
+        patch.PROFILE_IMAGE_HISTORY = withUrl(
+          state.history,
+          safeHttpUrl(avatar),
+        );
+      }
+      return patch;
     }
-    return {
-      PROFILE_BACKGROUND_URL:
-        state.backgroundKind === "image" ? state.background.trim() : "",
+    const background =
+      state.backgroundKind === "image" ? state.background.trim() : "";
+    const patch: ProfileVisualPatch = {
+      PROFILE_BACKGROUND_URL: background,
       PROFILE_BACKGROUND_MODE: state.backgroundMode,
       PROFILE_BACKGROUND_COLOR:
         state.backgroundKind === "color"
           ? hex6(state.backgroundColor, state.accent)
           : "",
     };
+    if (background) {
+      patch.PROFILE_BACKGROUND_HISTORY = withUrl(
+        state.history,
+        safeHttpUrl(background),
+      );
+    }
+    return patch;
   };
 
   const validate = (): string => {
@@ -276,48 +451,106 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
     }
   };
 
-  const pictureSection = () => html`
-    <section class="rounded-box border border-base-300 p-3">
-      <div class="mb-2 flex items-center justify-between gap-2">
-        <span class="text-sm font-semibold uppercase tracking-wide opacity-60"
-          >Profile picture</span
-        >
-        <button
-          type="button"
-          class="btn btn-ghost btn-xs shrink-0"
-          ?disabled=${state.saving || Boolean(state.uploading) || !state.avatar}
-          @click=${() => update({ avatar: "" })}
-        >
-          Use 42 photo
-        </button>
-      </div>
-      <div class="flex gap-2">
-        <input
-          type="url"
-          class="input input-bordered min-w-0 flex-1"
-          placeholder="https://example.com/photo.png"
-          .value=${state.avatar}
-          @input=${(e: Event) =>
-            update({ avatar: (e.target as HTMLInputElement).value })}
-        />
-        <label
-          class="btn btn-outline shrink-0 ${state.saving || state.uploading
-            ? "pointer-events-none opacity-50"
-            : ""}"
-        >
-          ${state.uploading === "avatar"
-            ? html`<span class="loading loading-spinner loading-xs"></span>`
-            : "Upload"}
+  const pictureSection = () => {
+    const custom = safeHttpUrl(state.avatar);
+    const shape =
+      profile.visuals.avatarShape === "square" ? "0" : "9999px";
+    return html`
+      <section class="rounded-box border border-base-300 p-3">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <span class="text-sm font-semibold uppercase tracking-wide opacity-60"
+            >Profile picture</span
+          >
+          <button
+            type="button"
+            class="btn btn-ghost btn-xs shrink-0"
+            ?disabled=${state.saving || Boolean(state.uploading) || !state.avatar}
+            @click=${() => update({ avatar: "" })}
+          >
+            Use 42 photo
+          </button>
+        </div>
+        <div class="flex gap-2">
           <input
-            type="file"
-            class="hidden"
-            accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-            @change=${(e: Event) => void upload(e, "avatar")}
+            type="url"
+            class="input input-bordered min-w-0 flex-1"
+            placeholder="https://example.com/photo.png"
+            .value=${state.avatar}
+            @input=${(e: Event) =>
+              update({ avatar: (e.target as HTMLInputElement).value })}
           />
-        </label>
-      </div>
-    </section>
-  `;
+          <label
+            class="btn btn-outline shrink-0 ${state.saving || state.uploading
+              ? "pointer-events-none opacity-50"
+              : ""}"
+          >
+            ${state.uploading === "avatar"
+              ? html`<span class="loading loading-spinner loading-xs"></span>`
+              : "Upload"}
+            <input
+              type="file"
+              class="hidden"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+              @change=${(e: Event) => void upload(e, "avatar")}
+            />
+          </label>
+        </div>
+        ${historyRow()}
+        ${custom
+          ? html`<div class="mt-3 flex flex-col items-center gap-2">
+              <div
+                class="relative size-40 shrink-0 overflow-hidden border-2 border-base-300"
+                style="border-radius:${shape};background-image:url('${custom}');background-size:${state.avatarScale}%;background-position:${state.avatarPosX}% ${state.avatarPosY}%;background-repeat:no-repeat;background-color:${profile
+                  .visuals.avatarBg || "transparent"};touch-action:none;cursor:grab;"
+                @pointerdown=${startDrag}
+                @pointermove=${moveDrag}
+                @pointerup=${endDrag}
+                @pointercancel=${endDrag}
+              ></div>
+              <div class="flex w-full items-center gap-2">
+                <span class="shrink-0 text-xs opacity-60">Zoom</span>
+                <div class="join flex-1">
+                  <button
+                    type="button"
+                    class="btn join-item flex-1"
+                    aria-label="Zoom out"
+                    ?disabled=${state.avatarScale <= AVATAR_SCALE_MIN}
+                    @click=${() => zoomAvatar(-AVATAR_SCALE_STEP)}
+                  >
+                    −
+                  </button>
+                  <div
+                    class="btn join-item pointer-events-none flex-1 font-mono"
+                    aria-live="polite"
+                  >
+                    ${state.avatarScale}%
+                  </div>
+                  <button
+                    type="button"
+                    class="btn join-item flex-1"
+                    aria-label="Zoom in"
+                    ?disabled=${state.avatarScale >= AVATAR_SCALE_MAX}
+                    @click=${() => zoomAvatar(AVATAR_SCALE_STEP)}
+                  >
+                    +
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs shrink-0"
+                  @click=${() => update({ avatarPosX: 50, avatarPosY: 50 })}
+                >
+                  Center
+                </button>
+              </div>
+              <p class="text-[11px] opacity-50">
+                Drag the picture to reposition it.
+              </p>
+            </div>`
+          : ""}
+      </section>
+    `;
+  };
 
   const backgroundSection = () => html`
     <section class="rounded-box border border-base-300 p-3">
@@ -374,6 +607,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
                 />
               </label>
             </div>
+            ${historyRow()}
             <div class="join mt-3 w-full">
               ${BACKGROUND_MODES.map(
                 ([value, label]) => html`<input
@@ -415,8 +649,9 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
 
   const draw = () => {
     const busy = state.saving || Boolean(state.uploading);
+    const custom = safeHttpUrl(state.avatar);
     const avatarPreview =
-      safeHttpUrl(state.avatar) ??
+      custom ??
       safeHttpUrl(profile.avatarUrl) ??
       (mockMode ? safeHttpUrl(profile.avatar) : null);
     render(
@@ -461,7 +696,11 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
                     ? ""
                     : "bg-base-300 flex items-center justify-center text-xl font-bold"}"
                   style="${avatarPreview
-                    ? `background-image:url('${avatarPreview}');background-size:cover;background-position:center;`
+                    ? `background-image:url('${avatarPreview}');background-size:${custom
+                        ? `${state.avatarScale}%`
+                        : "cover"};background-position:${custom
+                        ? `${state.avatarPosX}% ${state.avatarPosY}%`
+                        : "center"};`
                     : ""}"
                 >
                   ${avatarPreview
@@ -532,4 +771,5 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
   lockScroll();
   dialog.showModal();
   draw();
+  void loadHistory();
 }

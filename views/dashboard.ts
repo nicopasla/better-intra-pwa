@@ -531,6 +531,15 @@ function applyProfilePatch(patch: ProfileVisualPatch): void {
     if (typeof patch.PROFILE_IMAGE_URL === "string") {
       visuals.customAvatar = patch.PROFILE_IMAGE_URL.trim() || null;
     }
+    if (typeof patch.PROFILE_AVATAR_POSITION_X === "number") {
+      visuals.avatarPosX = patch.PROFILE_AVATAR_POSITION_X;
+    }
+    if (typeof patch.PROFILE_AVATAR_POSITION_Y === "number") {
+      visuals.avatarPosY = patch.PROFILE_AVATAR_POSITION_Y;
+    }
+    if (typeof patch.PROFILE_AVATAR_SCALE === "number") {
+      visuals.avatarScale = patch.PROFILE_AVATAR_SCALE;
+    }
     if (typeof patch.PROFILE_BACKGROUND_URL === "string") {
       visuals.background = patch.PROFILE_BACKGROUND_URL.trim() || null;
     }
