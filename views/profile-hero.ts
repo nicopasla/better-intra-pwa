@@ -223,7 +223,7 @@ export function profileHero(
       ${opts.onReset
         ? html`<div class="absolute bottom-0 right-0 z-10">
             <button
-              class="btn btn-sm size-11 ft-hero-corner-right bg-error text-white shadow-sm backdrop-blur-sm"
+              class="btn btn-sm size-10 ft-hero-corner-right bg-error p-0 text-white shadow-sm backdrop-blur-sm"
               type="button"
               aria-label="Reset home layout"
               title="Reset home layout"
@@ -238,7 +238,7 @@ export function profileHero(
       ${opts.slotsUrl && !opts.editActive
         ? html`<div class="absolute bottom-0 right-0 z-10">
             <a
-              class="btn btn-sm size-11 ft-hero-corner-right bg-base-100/70 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
+              class="btn btn-sm size-10 ft-hero-corner-right bg-base-100/70 p-0 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
               href=${opts.slotsUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -248,7 +248,7 @@ export function profileHero(
               ${unsafeHTML(
                 CALENDAR_PLUS_SVG.replace(
                   "<svg",
-                  '<svg width="28" height="28"',
+                  '<svg width="26" height="26"',
                 ),
               )}
             </a>
@@ -257,7 +257,7 @@ export function profileHero(
       ${opts.onEdit
         ? html`<div class="absolute bottom-0 left-0 z-10">
             <button
-              class="btn btn-sm size-11 ft-hero-corner-left shadow-sm backdrop-blur-sm ${opts.editActive
+              class="btn btn-sm size-10 ft-hero-corner-left p-0 shadow-sm backdrop-blur-sm ${opts.editActive
                 ? "bg-success text-white"
                 : "bg-base-100/70 text-base-content hover:bg-base-100"}"
               type="button"
@@ -285,7 +285,7 @@ export function profileHero(
             title="Open on intra"
             >${svg18(ARROW_SHARE_SVG)}</a
           >`}
-      <div class="card-body pt-0 gap-3">
+      <div class="card-body pt-0 gap-3 ${opts.onEdit ? "pb-11" : ""}">
         <div class="flex items-start gap-3">
           <div class="-mt-8 shrink-0">${avatarBlock(p, opts)}</div>
           <div class="min-w-0 flex-1 pt-1">

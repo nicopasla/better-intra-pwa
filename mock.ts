@@ -172,6 +172,13 @@ function mockProfile(login: string): UserProfile {
               icon: "✨",
               tooltip: "Fixture badge, not a real grant",
             },
+            {
+              id: "mock-badge",
+              label: "Mock badgre",
+              color: "#8b5cf6",
+              icon: "",
+              tooltip: "Fixture badge, not a real grant",
+            },
           ]
         : [],
   };
@@ -1407,7 +1414,7 @@ export function mockTransitBoard(): TransitBoard {
   };
 }
 
-/** Persists a submitted batch in mock mode so the reports stay coherent. */export function mockRecordSeatReports(
+/** Persists a submitted batch in mock mode so the reports stay coherent. */ export function mockRecordSeatReports(
   seats: SeatReport[],
   host: string,
   entries: { component: SeatComponentKey; status: SeatComponentStatus }[],
