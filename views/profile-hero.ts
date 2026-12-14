@@ -35,6 +35,7 @@ import FOLLOW_SVG from "../assets/person-follow.svg?raw";
 import PENCIL_SVG from "../assets/pencil.svg?raw";
 import CHECK_SVG from "../assets/check.svg?raw";
 import RELOAD_SVG from "../assets/reload.svg?raw";
+import CALENDAR_PLUS_SVG from "../assets/calendar-plus.svg?raw";
 
 const DEFAULT_ACCENT = "#00BABC";
 
@@ -72,6 +73,11 @@ export interface ProfileHeroOptions {
   onCustomize?: (target: "avatar" | "background") => void;
   /** Edit mode: reset button in the card's bottom-left corner. */
   onReset?: () => void;
+  /**
+   * Home (Belgium only): link to the campus Slots app in the card's
+   * bottom-right corner, opposite the edit button.
+   */
+  slotsUrl?: string | null;
   /** Edit mode is on: show a check instead of the pencil. */
   editActive?: boolean;
   /** Toggle a badge by tapping it (home edit mode). */
@@ -227,6 +233,25 @@ export function profileHero(
                 RELOAD_SVG.replace("<svg", '<svg width="20" height="20"'),
               )}
             </button>
+          </div>`
+        : ""}
+      ${opts.slotsUrl && !opts.editActive
+        ? html`<div class="absolute bottom-0 right-0 z-10">
+            <a
+              class="btn btn-sm size-11 ft-hero-corner-right bg-base-100/70 text-base-content shadow-sm backdrop-blur-sm hover:bg-base-100"
+              href=${opts.slotsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open Slots"
+              title="Open Slots"
+            >
+              ${unsafeHTML(
+                CALENDAR_PLUS_SVG.replace(
+                  "<svg",
+                  '<svg width="28" height="28"',
+                ),
+              )}
+            </a>
           </div>`
         : ""}
       ${opts.onEdit

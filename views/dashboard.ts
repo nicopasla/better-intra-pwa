@@ -72,6 +72,7 @@ import {
   transitCard,
 } from "./transit-feature/index.ts";
 import { BELGIUM_CAMPUS } from "../lib/campus.ts";
+import { badgeUrlFor } from "../lib/campus-badges.ts";
 import CALENDAR_CLOCK_SVG from "../assets/calendar-clock.svg?raw";
 import MAP_PIN_SVG from "../assets/map-pin.svg?raw";
 import CHECK_SVG from "../assets/check.svg?raw";
@@ -645,6 +646,7 @@ function heroCard() {
           refresh();
         }
       : undefined,
+    slotsUrl: editing ? null : slotsAppUrl(),
     onBadgeToggle: editing ? toggleBadge : undefined,
     showOriginalAvatar,
     avatarFailed,
@@ -898,6 +900,15 @@ function homeCardVisible(id: string): boolean {
 /** The STIB card is Belgium-only, like the Clusters and Students tabs. */
 function transitAvailable(): boolean {
   return meData?.campusId === BELGIUM_CAMPUS;
+}
+
+/**
+ * The Slots app URL comes from the (Belgium) campus file, which every user
+ * loads, so gate the link on the user's own campus too.
+ */
+function slotsAppUrl(): string | null {
+  if (meData?.campusId !== BELGIUM_CAMPUS) return null;
+  return badgeUrlFor("SLOTS");
 }
 
 /** 42 "online": an active cluster session. The board is only useful there. */
