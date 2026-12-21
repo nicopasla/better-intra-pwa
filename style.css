@@ -984,6 +984,34 @@ html.ft-friends-empty body {
   fill: var(--zone-text, #4b5866);
 }
 
+.cluster-map image.seat-avatar-loading {
+  opacity: 0;
+}
+
+.cluster-map rect.seat-avatar-skeleton {
+  fill: var(--color-base-content, #4b5866);
+  fill-opacity: 0.18;
+  stroke: none;
+  pointer-events: none;
+  animation: ft-seat-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes ft-seat-skeleton-pulse {
+  0%,
+  100% {
+    fill-opacity: 0.12;
+  }
+  50% {
+    fill-opacity: 0.26;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cluster-map rect.seat-avatar-skeleton {
+    animation: none;
+  }
+}
+
 .cluster-map image[data-login] {
   cursor: pointer;
 }

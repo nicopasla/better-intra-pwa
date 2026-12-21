@@ -1,4 +1,5 @@
 import { html } from "lit-html";
+import { repeat } from "lit-html/directives/repeat.js";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import USER_GROUP_SVG from "../assets/user-round-group.svg?raw";
 import USER_SEARCH_SVG from "../assets/user-search.svg?raw";
@@ -251,13 +252,13 @@ function activeCard(entry: OccupancyEntry): unknown {
   >
     <a
       href="#/u/${login}"
-      class="relative block shrink-0 leading-none no-underline"
+      class="relative block shrink-0 leading-none no-underline rounded-full ${friend
+        ? "ring-2 ring-info"
+        : ""}"
       aria-label="Open ${login}'s profile"
     >
       <img
-        class="size-16 rounded-full object-cover bg-base-300 skeleton ${friend
-          ? "ring-2 ring-info"
-          : ""}"
+        class="size-16 rounded-full object-cover bg-base-300 skeleton"
         src=${avatar}
         alt=""
         loading="lazy"
@@ -265,8 +266,13 @@ function activeCard(entry: OccupancyEntry): unknown {
         @load=${avatarLoaded}
         @error=${(e: Event) => {
           const img = e.target as HTMLImageElement;
-          if (!img.isConnected || img.dataset.fallbackSet) return;
+          if (!img.isConnected) return;
+          if (img.dataset.fallbackSet) {
+            img.classList.remove("skeleton");
+            return;
+          }
           img.dataset.fallbackSet = "1";
+          img.classList.add("skeleton");
           img.src = fallback;
         }}
       />
@@ -336,7 +342,12 @@ function activeList(): unknown {
           No one is online right now.
         </div>`
       : html`<div class="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3">
-          ${visible.map((entry) => activeCard(entry))}
+          ${repeat(
+            visible,
+            (entry) =>
+              `${entry.login}\n${entry.host}\n${activeAvatarSrc(entry)}`,
+            (entry) => activeCard(entry),
+          )}
         </div>`}
   </div>`;
 }
@@ -382,11 +393,7 @@ function connectionRow(entry: OccupancyEntry): unknown {
     : "—";
   const ago = valid ? formatTimeAgo(since.getTime()) : "—";
   const fallbackAvatar = initialAvatarDataUrl(entry.login);
-  const avatar =
-    (showCustomAvatars() ? customAvatarUrl(entry.custom_avatar) : null) ??
-    entry.avatar_url ??
-    (mockMode ? entry.cdn_uri : null) ??
-    fallbackAvatar;
+  const avatar = activeAvatarSrc(entry);
   return html`
     <li>
       <a
@@ -403,8 +410,13 @@ function connectionRow(entry: OccupancyEntry): unknown {
           @load=${avatarLoaded}
           @error=${(ev: Event) => {
             const img = ev.target as HTMLImageElement;
-            if (!img.isConnected || img.dataset.fallbackSet) return;
+            if (!img.isConnected) return;
+            if (img.dataset.fallbackSet) {
+              img.classList.remove("skeleton");
+              return;
+            }
             img.dataset.fallbackSet = "1";
+            img.classList.add("skeleton");
             img.src = fallbackAvatar;
           }}
         />
@@ -709,7 +721,12 @@ function mapView(map: ClusterMapDef): unknown {
                     style="scrollbar-gutter:stable"
                   >
                     <ul class="flex flex-col divide-y divide-base-300">
-                      ${connections.map((entry) => connectionRow(entry))}
+                      ${repeat(
+                        connections,
+                        (entry) =>
+                          `${entry.login}\n${entry.host}\n${activeAvatarSrc(entry)}`,
+                        (entry) => connectionRow(entry),
+                      )}
                     </ul>
                   </div>`
                 : html`<p class="py-3 text-center text-sm opacity-60">
@@ -938,6 +955,11 @@ const paintedSeats = new WeakMap<SVGSVGElement, Map<string, string>>();
 const newerSeats = new WeakMap<SVGSVGElement, Set<string>>();
 /** Green rings marking friends' seats, per SVG. */
 const friendRings = new WeakMap<SVGSVGElement, Map<string, SVGRectElement>>();
+/** Skeleton placeholders shown while seat avatars download, per SVG. */
+const seatSkeletons = new WeakMap<
+  SVGSVGElement,
+  Map<string, SVGRectElement>
+>();
 /** Red crosses marking seats with any broken component, per SVG. */
 const brokenCrosses = new WeakMap<SVGSVGElement, Map<string, SVGPathElement>>();
 /** USB-C glyphs on empty seats that reported a port, per SVG. */
@@ -1263,6 +1285,46 @@ function openSeatReports(seat: string): void {
   refresh();
 }
 
+/** Places (or reuses) a skeleton rect under a seat while its avatar loads. */
+function showSeatSkeleton(
+  id: string,
+  img: SVGImageElement,
+  skeletons: Map<string, SVGRectElement>,
+): void {
+  if (!img.parentNode) return;
+  let rect = skeletons.get(id);
+  if (!rect || !rect.isConnected) {
+    rect = document.createElementNS(SVG_NS, "rect");
+    rect.setAttribute("class", "seat-avatar-skeleton");
+    rect.setAttribute("aria-hidden", "true");
+    for (const name of [
+      "x",
+      "y",
+      "width",
+      "height",
+      "rx",
+      "ry",
+      "transform",
+      "clip-path",
+    ]) {
+      const value = img.getAttribute(name);
+      if (value) rect.setAttribute(name, value);
+    }
+    skeletons.set(id, rect);
+  }
+  if (img.previousSibling !== rect) img.parentNode.insertBefore(rect, img);
+}
+
+function clearSeatSkeleton(
+  id: string,
+  img: SVGImageElement,
+  skeletons: Map<string, SVGRectElement>,
+): void {
+  skeletons.get(id)?.remove();
+  skeletons.delete(id);
+  img.classList.remove("seat-avatar-loading");
+}
+
 /** Fills each seat's empty <image> with the avatar of whoever is sitting there. */
 function applyMapOccupancy(): void {
   const mapEl = document.getElementById("ft-cluster-map");
@@ -1304,6 +1366,11 @@ function applyMapOccupancy(): void {
     painted = new Map();
     paintedSeats.set(svg, painted);
   }
+  let skeletons = seatSkeletons.get(svg);
+  if (!skeletons) {
+    skeletons = new Map();
+    seatSkeletons.set(svg, skeletons);
+  }
 
   for (const [id, img] of mapSeatIndex(svg)) {
     const entry = byHost.get(id);
@@ -1312,7 +1379,9 @@ function applyMapOccupancy(): void {
       img.removeAttribute("href");
       img.removeAttributeNS(XLINK_NS, "href");
       img.removeAttribute("data-login");
+      img.onload = null;
       img.onerror = null;
+      clearSeatSkeleton(id, img, skeletons);
       painted.delete(id);
       continue;
     }
@@ -1323,14 +1392,31 @@ function applyMapOccupancy(): void {
       (mockMode ? entry.cdn_uri : fallback);
     const signature = `${entry.login}\n${src}\n${fallback}`;
     if (painted.get(id) === signature) continue;
-    img.setAttribute("href", src);
-    img.setAttributeNS(XLINK_NS, "xlink:href", src);
-    img.setAttribute("data-login", entry.login);
+    let currentSrc = src;
+    // Hide the previous picture and show a skeleton until the new avatar has
+    // actually loaded, so an old occupant never lingers on the changed seat.
+    img.classList.add("seat-avatar-loading");
+    img.removeAttribute("data-login");
+    showSeatSkeleton(id, img, skeletons);
+    img.onload = () => {
+      if (img.getAttribute("href") !== currentSrc) return;
+      clearSeatSkeleton(id, img, skeletons);
+      img.setAttribute("data-login", entry.login);
+    };
     img.onerror = () => {
-      img.onerror = null;
+      if (img.getAttribute("href") !== currentSrc) return;
+      if (currentSrc === fallback) {
+        img.onerror = null;
+        clearSeatSkeleton(id, img, skeletons);
+        img.setAttribute("data-login", entry.login);
+        return;
+      }
+      currentSrc = fallback;
       img.setAttribute("href", fallback);
       img.setAttributeNS(XLINK_NS, "xlink:href", fallback);
     };
+    img.setAttribute("href", src);
+    img.setAttributeNS(XLINK_NS, "xlink:href", src);
     painted.set(id, signature);
   }
 
