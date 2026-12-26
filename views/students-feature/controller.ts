@@ -139,6 +139,8 @@ export function initStudentsFeature(onUpdate: () => void): void {
   /** The local reset failed, or the worker's background refresh failed. */
   let refreshError = false;
   let loadMoreError = false;
+  /** The worker is still filling the cache; rows are a partial snapshot. */
+  let partial = false;
   /** Keep the list height while a reset skeleton is shown (iOS keyboard). */
   let loadingMinHeight = 0;
 
@@ -223,7 +225,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
     if (disposed || generation !== pollGeneration || controller.signal.aborted)
       return;
     if (pollController === controller) pollController = null;
-    if (loading || resetInFlight || loadingMore) {
+    if (loading || resetInFlight || loadingMore || entries.length > limit) {
       scheduleRefreshPoll(generation);
       return;
     }
@@ -238,6 +240,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
       stale = false;
       refreshing = false;
       refreshError = false;
+      partial = false;
       rerender();
       return;
     }
@@ -265,6 +268,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
     stale = Boolean(page.stale);
     refreshing = Boolean(page.refreshing);
     refreshError = Boolean(page.refresh_failed);
+    partial = Boolean(page.partial);
     loadMoreError = false;
     pollFailures = 0;
     if (refreshing) {
@@ -307,6 +311,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
       refreshError = false;
       stale = false;
       refreshing = false;
+      partial = false;
       if (entries.length > 0) measureListHeight();
       loading = true;
       rerender();
@@ -350,6 +355,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
       stale = false;
       refreshing = false;
       refreshError = false;
+      partial = false;
       loadMoreError = false;
     } else if (res?.data) {
       const page = res.data;
@@ -363,6 +369,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
       stale = Boolean(page.stale);
       refreshing = Boolean(page.refreshing);
       refreshError = Boolean(page.refresh_failed);
+      partial = Boolean(page.partial);
       loadMoreError = false;
       if (reset) visibleCount = INITIAL_VISIBLE_COUNT;
       if (refreshing) scheduleRefreshPoll();
@@ -377,6 +384,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
       stale = false;
       refreshing = false;
       refreshError = true;
+      partial = false;
       loadMoreError = false;
     } else {
       // Keep the current rows and the total so the footer can offer Retry.
@@ -451,6 +459,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
         refreshError = false;
         stale = false;
         refreshing = false;
+        partial = false;
         rerender();
       }
       searchTimeout = window.setTimeout(() => {
@@ -540,6 +549,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
     refreshing,
     refreshError,
     loadMoreError,
+    partial,
     loadingMinHeight,
   });
 

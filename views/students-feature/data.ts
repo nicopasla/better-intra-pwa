@@ -55,6 +55,8 @@ export interface StudentsPageResponse {
   refreshing?: boolean;
   /** The last background refresh failed; keep showing the cached data. */
   refresh_failed?: boolean;
+  /** The cache is still being filled; these rows are a partial snapshot. */
+  partial?: boolean;
 }
 
 export interface StudentsPageRequestOptions {

@@ -80,6 +80,7 @@ export interface StudentsTemplateState {
   refreshing: boolean;
   refreshError: boolean;
   loadMoreError: boolean;
+  partial: boolean;
   loadingMinHeight: number;
 }
 
@@ -280,6 +281,7 @@ export function renderStudentsDialogTemplate(
     refreshing,
     refreshError,
     loadMoreError,
+    partial,
     loadingMinHeight,
   } = state;
   const isPaged = tab === "students";
@@ -822,6 +824,31 @@ export function renderStudentsDialogTemplate(
                               ></span>`}
                         </div>`
                       : ""}
+                    ${partial && !stale
+                      ? html`<div
+                          class="alert ${refreshError
+                            ? "alert-warning"
+                            : "alert-info"} alert-soft mb-3 py-2 text-sm"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <span class="flex-1"
+                            >${refreshError
+                              ? "Couldn't load the full directory. Showing the students loaded so far."
+                              : "Loading the rest of the directory…"}</span
+                          >
+                          ${refreshError
+                            ? html`<button
+                                class="btn btn-xs btn-outline"
+                                @click=${handlers.onRetry}
+                              >
+                                Retry
+                              </button>`
+                            : html`<span
+                                class="loading loading-spinner loading-xs"
+                              ></span>`}
+                        </div>`
+                      : ""}
                     ${tab === "new"
                       ? html`<div class="flex flex-col gap-5">
                           ${futureGroups.map((i) => {
@@ -963,7 +990,7 @@ export function renderStudentsBottomBar(
                     : ""}</span
                 >`
               : ""}
-            ${state.loading || state.refreshing || state.stale
+            ${state.loading || state.refreshing || state.stale || state.partial
               ? html`<button
                   type="button"
                   class="badge ${state.loading || state.refreshing
@@ -982,9 +1009,13 @@ export function renderStudentsBottomBar(
                       ></span>`
                     : ""}${state.loading || state.refreshing
                     ? "Updating"
-                    : state.refreshError
-                      ? "Saved data, retry"
-                      : "Saved data"}
+                    : state.partial
+                      ? state.refreshError
+                        ? "Partial data, retry"
+                        : "Partial data"
+                      : state.refreshError
+                        ? "Saved data, retry"
+                        : "Saved data"}
                 </button>`
               : ""}
           </div>
