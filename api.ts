@@ -145,7 +145,9 @@ export async function workerFetch(
   try {
     res = await fetch(url, { ...init, headers });
   } catch (e) {
-    noteNetworkError();
+    if ((e as { name?: string } | null)?.name !== "AbortError") {
+      noteNetworkError();
+    }
     throw e;
   }
   noteWorkerResponse(path, res.status);

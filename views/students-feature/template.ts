@@ -76,6 +76,11 @@ export interface StudentsTemplateState {
   filterOptions: StudentsFilterOptions | null;
   currentYear: number;
   isMaximized: boolean;
+  stale: boolean;
+  refreshing: boolean;
+  refreshError: boolean;
+  loadMoreError: boolean;
+  loadingMinHeight: number;
 }
 
 export interface StudentsTemplateHandlers {
@@ -87,6 +92,8 @@ export interface StudentsTemplateHandlers {
   onPoolYear: (value: number) => void;
   onClearFilters: () => void;
   onLoadMore: () => void;
+  onRetryLoadMore: () => void;
+  onRetry: () => void;
   onRowClick: (login: string) => void;
   onConnect: () => void;
   onToggleMaximize: () => void;
@@ -269,6 +276,11 @@ export function renderStudentsDialogTemplate(
     activeCount,
     currentYear,
     isMaximized,
+    stale,
+    refreshing,
+    refreshError,
+    loadMoreError,
+    loadingMinHeight,
   } = state;
   const isPaged = tab === "students";
 
@@ -347,7 +359,7 @@ export function renderStudentsDialogTemplate(
   const dateLabel =
     tab === "new"
       ? futureGroups.length > 0
-        ? futureGroups.map((i) => i.label).join(" · ")
+        ? futureGroups.map((i) => i.label).join(", ")
         : "future students"
       : "all students";
   const renderAvatar = (r: StudentEntry) => {
@@ -712,72 +724,169 @@ export function renderStudentsDialogTemplate(
     <div
       class="students-feature flex flex-col bg-base-100 rounded-2xl overflow-hidden mb-4"
     >
-      <div class="scroll-area flex-1 min-h-0 overflow-y-auto p-3">
+      <div
+        class="scroll-area flex-1 min-h-0 overflow-y-auto p-3"
+        style="${loadingMinHeight
+          ? `min-height:${loadingMinHeight}px`
+          : ""}"
+        aria-busy="${loading || refreshing ? "true" : "false"}"
+      >
         ${loading
-          ? rowSkeleton(6)
+          ? html`<div
+                class="flex items-center justify-center gap-2 py-2 text-sm opacity-70"
+                role="status"
+                aria-live="polite"
+              >
+                <span class="loading loading-spinner loading-sm"></span>
+                <span>Loading students…</span>
+              </div>
+              ${rowSkeleton(8)}`
           : authError
             ? renderConnectBanner(handlers.onConnect)
-            : filtered.length === 0
+            : entries.length === 0 && refreshing
               ? html`<div
-                  class="flex flex-col items-center justify-center gap-2 p-8 text-center opacity-60"
+                  class="flex flex-col items-center justify-center gap-3 py-12 text-center"
+                  role="status"
+                  aria-live="polite"
                 >
-                  <span class="w-12 h-12"
-                    >${unsafeHTML(
-                      USER_SVG.replace("<svg", '<svg width="48" height="48"'),
-                    )}</span
-                  >
+                  <span class="loading loading-spinner loading-lg"></span>
                   <p class="text-sm font-semibold">
-                    ${emptyBase ? "No data" : "No results"}
+                    Downloading student directory…
                   </p>
-                  ${!emptyBase && (hasActiveFilters || query.trim())
-                    ? html`<button
-                        class="btn btn-sm btn-outline mt-1"
-                        @click="${handlers.onClearFilters}"
-                      >
-                        Clear filters
-                      </button>`
-                    : ""}
+                  <p class="text-xs opacity-60">
+                    This can take a moment the first time.
+                  </p>
                 </div>`
-              : html`${tab === "new"
-                  ? html`<div class="flex flex-col gap-5">
-                      ${futureGroups.map((i) => {
-                        const inGroup = (e: StudentEntry) => {
-                          if (!isFutureStudent(e) || !e.begin_at) return false;
-                          const d = new Date(e.begin_at);
-                          return (
-                            d.getMonth() + 1 === i.month &&
-                            d.getFullYear() === i.year
-                          );
-                        };
-                        const groupCount = display.filter(inGroup).length;
-                        const rows = windowed.filter(inGroup);
-                        if (rows.length === 0) return html``;
-                        return html`<div>
-                          <div class="flex items-center gap-2 mb-2 px-1">
-                            <span
-                              class="badge badge-lg badge-primary tabular-nums font-bold"
-                            >
-                              ${piscineMonthName(i.month)} ${i.year}
-                            </span>
-                            <span
-                              class="badge badge-lg badge-accent tabular-nums"
-                              >${groupCount}
-                              ${groupCount === 1 ? "student" : "students"}
-                            </span>
-                          </div>
-                          ${renderRows(rows)}
-                        </div>`;
-                      })}
+              : entries.length === 0 && refreshError
+                ? html`<div
+                    class="flex flex-col items-center justify-center gap-3 py-12 text-center"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <p class="text-sm opacity-70">
+                      Couldn't load the students directory.
+                    </p>
+                    <button
+                      class="btn btn-sm btn-outline"
+                      @click=${handlers.onRetry}
+                    >
+                      Retry
+                    </button>
+                  </div>`
+                : filtered.length === 0
+                  ? html`<div
+                      class="flex flex-col items-center justify-center gap-2 p-8 text-center opacity-60"
+                    >
+                      <span class="w-12 h-12"
+                        >${unsafeHTML(
+                          USER_SVG.replace(
+                            "<svg",
+                            '<svg width="48" height="48"',
+                          ),
+                        )}</span
+                      >
+                      <p class="text-sm font-semibold">
+                        ${emptyBase ? "No data" : "No results"}
+                      </p>
+                      ${!emptyBase && (hasActiveFilters || query.trim())
+                        ? html`<button
+                            class="btn btn-sm btn-outline mt-1"
+                            @click="${handlers.onClearFilters}"
+                          >
+                            Clear filters
+                          </button>`
+                        : ""}
                     </div>`
-                  : renderRows(windowed)}
-                ${hasMore
-                  ? html`<div class="sentinel" aria-hidden="true"></div>`
-                  : ""}
-                ${loadingMore
-                  ? html`<div class="flex items-center justify-center p-4">
-                      <span class="loading loading-spinner loading-md"></span>
-                    </div>`
-                  : ""}`}
+                  : html`${stale
+                      ? html`<div
+                          class="alert ${refreshError
+                            ? "alert-warning"
+                            : "alert-info"} alert-soft mb-3 py-2 text-sm"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <span class="flex-1"
+                            >${refreshError
+                              ? "Showing saved data. Couldn't refresh."
+                              : "Showing saved data. Updating…"}</span
+                          >
+                          ${refreshError
+                            ? html`<button
+                                class="btn btn-xs btn-outline"
+                                @click=${handlers.onRetry}
+                              >
+                                Retry
+                              </button>`
+                            : html`<span
+                                class="loading loading-spinner loading-xs"
+                              ></span>`}
+                        </div>`
+                      : ""}
+                    ${tab === "new"
+                      ? html`<div class="flex flex-col gap-5">
+                          ${futureGroups.map((i) => {
+                            const inGroup = (e: StudentEntry) => {
+                              if (!isFutureStudent(e) || !e.begin_at)
+                                return false;
+                              const d = new Date(e.begin_at);
+                              return (
+                                d.getMonth() + 1 === i.month &&
+                                d.getFullYear() === i.year
+                              );
+                            };
+                            const groupCount = display.filter(inGroup).length;
+                            const rows = windowed.filter(inGroup);
+                            if (rows.length === 0) return html``;
+                            return html`<div>
+                              <div class="flex items-center gap-2 mb-2 px-1">
+                                <span
+                                  class="badge badge-lg badge-primary tabular-nums font-bold"
+                                >
+                                  ${piscineMonthName(i.month)} ${i.year}
+                                </span>
+                                <span
+                                  class="badge badge-lg badge-accent tabular-nums"
+                                  >${groupCount}
+                                  ${groupCount === 1 ? "student" : "students"}
+                                </span>
+                              </div>
+                              ${renderRows(rows)}
+                            </div>`;
+                          })}
+                        </div>`
+                      : renderRows(windowed)}
+                    ${hasMore && !loadMoreError
+                      ? html`<div class="sentinel" aria-hidden="true"></div>`
+                      : ""}
+                    ${loadingMore
+                      ? html`<div
+                          class="flex items-center justify-center gap-2 p-4 text-xs opacity-60"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <span
+                            class="loading loading-spinner loading-sm"
+                          ></span>
+                          <span>Loading more students…</span>
+                        </div>`
+                      : ""}
+                    ${loadMoreError
+                      ? html`<div
+                          class="flex flex-col items-center gap-2 p-4 text-center text-sm"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <p class="opacity-70">
+                            Couldn't load more students.
+                          </p>
+                          <button
+                            class="btn btn-sm btn-outline"
+                            @click=${handlers.onRetryLoadMore}
+                          >
+                            Retry
+                          </button>
+                        </div>`
+                      : ""}`}
       </div>
     </div>
   `;
@@ -853,6 +962,30 @@ export function renderStudentsBottomBar(
                     ? ` ${activeBadgeLabel}`
                     : ""}</span
                 >`
+              : ""}
+            ${state.loading || state.refreshing || state.stale
+              ? html`<button
+                  type="button"
+                  class="badge ${state.loading || state.refreshing
+                    ? "badge-info"
+                    : "badge-warning"} badge-sm shrink-0 gap-1"
+                  aria-live="polite"
+                  title="${state.loading || state.refreshing
+                    ? "Updating students in the background"
+                    : "Refresh students"}"
+                  ?disabled=${state.loading}
+                  @click=${handlers.onRetry}
+                >
+                  ${state.loading || state.refreshing
+                    ? html`<span
+                        class="loading loading-spinner loading-xs"
+                      ></span>`
+                    : ""}${state.loading || state.refreshing
+                    ? "Updating"
+                    : state.refreshError
+                      ? "Saved data, retry"
+                      : "Saved data"}
+                </button>`
               : ""}
           </div>
           ${showPoolFilter

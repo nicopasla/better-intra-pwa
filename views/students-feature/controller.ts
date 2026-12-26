@@ -1,6 +1,6 @@
 import type { TemplateResult } from "lit-html";
 import { loginUrl } from "../../api.ts";
-import { navigateToUser } from "../../shell.ts";
+import { currentTab, navigateToUser } from "../../shell.ts";
 import {
   INITIAL_VISIBLE_COUNT,
   WINDOW_STEP,
@@ -133,37 +133,100 @@ export function initStudentsFeature(onUpdate: () => void): void {
   let requestSeq = 0;
   /** A reset (search/sort/filter/initial) is in flight; block load-more. */
   let resetInFlight = false;
+  /** The worker served stale data and is refreshing in the background. */
+  let stale = false;
+  let refreshing = false;
+  /** The local reset failed, or the worker's background refresh failed. */
+  let refreshError = false;
+  let loadMoreError = false;
+  /** Keep the list height while a reset skeleton is shown (iOS keyboard). */
+  let loadingMinHeight = 0;
 
-  const loadStudentsPage = async (reset: boolean) => {
-    if (!reset) {
-      if (loadingMore || resetInFlight || entries.length >= filteredTotal) return;
-      loadingMore = true;
-      rerender();
+  let activeController: AbortController | null = null;
+  let pollTimer: number | null = null;
+  let pollController: AbortController | null = null;
+  let pollGeneration = 0;
+  let pollDelay = 2000;
+  let pollFailures = 0;
+
+  const stopPollTimer = () => {
+    if (pollTimer !== null) {
+      window.clearTimeout(pollTimer);
+      pollTimer = null;
     }
-    const requestId = ++requestSeq;
-    if (reset) {
-      resetInFlight = true;
-      // Keep the current list while a search/sort/filter request runs: swapping
-      // it for the skeleton collapses the scroll area, and on iOS that drops the
-      // visual viewport so the focused search input slides behind the keyboard.
-      authError = false;
-      if (entries.length === 0) {
-        loading = true;
-        rerender();
-      }
+  };
+
+  const cancelPoll = () => {
+    stopPollTimer();
+    pollController?.abort();
+    pollController = null;
+  };
+
+  const bumpPollGeneration = () => {
+    pollGeneration++;
+    pollDelay = 2000;
+    pollFailures = 0;
+    cancelPoll();
+  };
+
+  const measureListHeight = () => {
+    const scroll = document.querySelector<HTMLElement>(
+      ".students-feature .scroll-area",
+    );
+    if (scroll && scroll.clientHeight > 0) {
+      loadingMinHeight = scroll.clientHeight;
+    }
+  };
+
+  const scheduleRefreshPoll = (generation = pollGeneration) => {
+    if (disposed || pollTimer !== null) return;
+    pollTimer = window.setTimeout(() => {
+      pollTimer = null;
+      void pollBackgroundRefresh(generation);
+    }, pollDelay);
+  };
+
+  /** Quietly polls while the worker refreshes a stale cache, without flashing
+   *  a skeleton or disturbing the rows already on screen. */
+  const pollBackgroundRefresh = async (generation: number): Promise<void> => {
+    if (disposed || generation !== pollGeneration) return;
+    if (document.hidden || currentTab() !== "students") {
+      pollDelay = 5000;
+      scheduleRefreshPoll(generation);
+      return;
+    }
+    if (loading || resetInFlight || loadingMore) {
+      scheduleRefreshPoll(generation);
+      return;
     }
 
-    const res = await fetchStudentsPage({
-      offset: reset ? 0 : entries.length,
-      limit: INITIAL_VISIBLE_COUNT,
-      sort: sortField,
-      dir: sortField === "name" ? nameDir : dateDir,
-      filter,
-      poolIntake,
-      poolYear,
-      query,
-    });
-    if (disposed || requestId !== requestSeq) return;
+    pollController?.abort();
+    const controller = new AbortController();
+    pollController = controller;
+    const limit = Math.min(
+      100,
+      Math.max(INITIAL_VISIBLE_COUNT, entries.length || INITIAL_VISIBLE_COUNT),
+    );
+    const res = await fetchStudentsPage(
+      {
+        offset: 0,
+        limit,
+        sort: sortField,
+        dir: sortField === "name" ? nameDir : dateDir,
+        filter,
+        poolIntake,
+        poolYear,
+        query,
+      },
+      { signal: controller.signal },
+    );
+    if (disposed || generation !== pollGeneration || controller.signal.aborted)
+      return;
+    if (pollController === controller) pollController = null;
+    if (loading || resetInFlight || loadingMore) {
+      scheduleRefreshPoll(generation);
+      return;
+    }
 
     if (res?.unauthorized) {
       entries = [];
@@ -172,33 +235,154 @@ export function initStudentsFeature(onUpdate: () => void): void {
       baseTotal = 0;
       filteredTotal = 0;
       activeCount = 0;
-    } else if (res?.data) {
-      const page = res.data.data || [];
-      entries = reset ? page : [...entries, ...page];
-      baseTotal = res.data.total ?? entries.length;
-      filteredTotal = res.data.filtered ?? entries.length;
-      activeCount = res.data.active ?? 0;
-      if (res.data.options) filterOptions = res.data.options;
-      lastFetched = res.data.cached_at || 0;
-      if (reset) visibleCount = INITIAL_VISIBLE_COUNT;
-    } else if (reset) {
-      // A failed refresh keeps the current results (and list height) instead of
-      // blanking the view while the search input is focused.
-      if (entries.length === 0) {
-        entries = [];
-        lastFetched = 0;
-        baseTotal = 0;
-        filteredTotal = 0;
-        activeCount = 0;
-        filterOptions = null;
-      }
-    } else {
-      filteredTotal = entries.length;
+      stale = false;
+      refreshing = false;
+      refreshError = false;
+      rerender();
+      return;
     }
+    if (!res?.data) {
+      pollFailures++;
+      if (pollFailures >= 3) {
+        refreshing = false;
+        refreshError = true;
+        stale = entries.length > 0;
+        rerender();
+        return;
+      }
+      pollDelay = Math.min(5000, pollDelay + 1000);
+      scheduleRefreshPoll(generation);
+      return;
+    }
+
+    const page = res.data;
+    entries = page.data ?? [];
+    baseTotal = page.total ?? entries.length;
+    filteredTotal = page.filtered ?? entries.length;
+    activeCount = page.active ?? 0;
+    if (page.options) filterOptions = page.options;
+    lastFetched = page.cached_at || 0;
+    stale = Boolean(page.stale);
+    refreshing = Boolean(page.refreshing);
+    refreshError = Boolean(page.refresh_failed);
+    loadMoreError = false;
+    pollFailures = 0;
+    if (refreshing) {
+      pollDelay = Math.min(5000, pollDelay + 1000);
+      scheduleRefreshPoll(generation);
+    } else {
+      pollDelay = 2000;
+    }
+    rerender();
+  };
+
+  const loadStudentsPage = async (
+    reset: boolean,
+    forceRefresh = false,
+  ): Promise<void> => {
+    if (!reset) {
+      if (
+        loadingMore ||
+        resetInFlight ||
+        loadMoreError ||
+        entries.length >= filteredTotal
+      )
+        return;
+    }
+    if (reset && searchTimeout !== null) {
+      window.clearTimeout(searchTimeout);
+      searchTimeout = null;
+    }
+    const requestId = ++requestSeq;
+    let controller: AbortController;
+
+    if (reset) {
+      bumpPollGeneration();
+      activeController?.abort();
+      controller = new AbortController();
+      activeController = controller;
+      resetInFlight = true;
+      authError = false;
+      loadMoreError = false;
+      refreshError = false;
+      stale = false;
+      refreshing = false;
+      if (entries.length > 0) measureListHeight();
+      loading = true;
+      rerender();
+    } else {
+      loadingMore = true;
+      loadMoreError = false;
+      activeController?.abort();
+      controller = new AbortController();
+      activeController = controller;
+      rerender();
+    }
+
+    const res = await fetchStudentsPage(
+      {
+        offset: reset ? 0 : entries.length,
+        limit: INITIAL_VISIBLE_COUNT,
+        sort: sortField,
+        dir: sortField === "name" ? nameDir : dateDir,
+        filter,
+        poolIntake,
+        poolYear,
+        query,
+      },
+      { signal: controller.signal, forceRefresh },
+    );
+    if (disposed || requestId !== requestSeq) return;
+    if (activeController === controller) activeController = null;
 
     loading = false;
     loadingMore = false;
     resetInFlight = false;
+    loadingMinHeight = 0;
+
+    if (res?.unauthorized) {
+      entries = [];
+      lastFetched = 0;
+      authError = true;
+      baseTotal = 0;
+      filteredTotal = 0;
+      activeCount = 0;
+      stale = false;
+      refreshing = false;
+      refreshError = false;
+      loadMoreError = false;
+    } else if (res?.data) {
+      const page = res.data;
+      const rows = page.data || [];
+      entries = reset ? rows : [...entries, ...rows];
+      baseTotal = page.total ?? entries.length;
+      filteredTotal = page.filtered ?? entries.length;
+      activeCount = page.active ?? 0;
+      if (page.options) filterOptions = page.options;
+      lastFetched = page.cached_at || 0;
+      stale = Boolean(page.stale);
+      refreshing = Boolean(page.refreshing);
+      refreshError = Boolean(page.refresh_failed);
+      loadMoreError = false;
+      if (reset) visibleCount = INITIAL_VISIBLE_COUNT;
+      if (refreshing) scheduleRefreshPoll();
+    } else if (reset) {
+      // A failed reset must not look like an empty roster.
+      entries = [];
+      lastFetched = 0;
+      baseTotal = 0;
+      filteredTotal = 0;
+      activeCount = 0;
+      filterOptions = null;
+      stale = false;
+      refreshing = false;
+      refreshError = true;
+      loadMoreError = false;
+    } else {
+      // Keep the current rows and the total so the footer can offer Retry.
+      loadMoreError = true;
+    }
+
     rerender();
   };
 
@@ -253,9 +437,24 @@ export function initStudentsFeature(onUpdate: () => void): void {
       visibleCount = INITIAL_VISIBLE_COUNT;
       if (searchTimeout !== null) window.clearTimeout(searchTimeout);
       // Invalidate in-flight responses immediately while the next request is
-      // debounced, so a stale search can't flash or append to the new one.
+      // debounced, and show the loading state right away.
       requestSeq++;
+      activeController?.abort();
+      activeController = null;
+      bumpPollGeneration();
+      if (tab === "students") {
+        if (entries.length > 0) measureListHeight();
+        loading = true;
+        resetInFlight = true;
+        authError = false;
+        loadMoreError = false;
+        refreshError = false;
+        stale = false;
+        refreshing = false;
+        rerender();
+      }
       searchTimeout = window.setTimeout(() => {
+        searchTimeout = null;
         if (tab === "students") {
           void loadStudentsPage(true);
           return;
@@ -264,7 +463,14 @@ export function initStudentsFeature(onUpdate: () => void): void {
       }, 150);
     },
     onLoadMore: () => {
-      if (tab === "students") void loadStudentsPage(false);
+      if (tab === "students" && !loadMoreError) void loadStudentsPage(false);
+    },
+    onRetryLoadMore: () => {
+      loadMoreError = false;
+      void loadStudentsPage(false);
+    },
+    onRetry: () => {
+      void loadStudentsPage(true, true);
     },
     onPoolIntake: (value) => {
       const intakes =
@@ -330,6 +536,11 @@ export function initStudentsFeature(onUpdate: () => void): void {
     filterOptions,
     currentYear,
     isMaximized,
+    stale,
+    refreshing,
+    refreshError,
+    loadMoreError,
+    loadingMinHeight,
   });
 
   const syncObservers = () => {
