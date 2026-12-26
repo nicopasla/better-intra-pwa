@@ -7,7 +7,13 @@ import {
   loginUrl,
   setSession,
   setSessionExpiredHandler,
+  takeOAuthState,
 } from "./api.ts";
+import {
+  clearUserStorage,
+  isUserStorageKey,
+  purgeLegacyUserStorage,
+} from "./lib/user-storage.ts";
 import { initTheme, syncThemeFromCloud } from "./theme.ts";
 import { initAccent } from "./lib/accent.ts";
 import { initKeyboardInset } from "./lib/keyboard.ts";
@@ -66,8 +72,10 @@ import {
 } from "./views/user-profile.ts";
 import { settingsView, loadSettings } from "./views/settings.ts";
 import {
+  discardPushSubscription,
   ensurePushSubscription,
   onPushSubscriptionChange,
+  reconcilePushOwner,
   registerServiceWorker,
   syncEvalTrackingIfEnabled,
   syncPushSubscription,
@@ -381,7 +389,7 @@ function onStorage(e: StorageEvent): void {
     return;
   }
   if (
-    e.key === "FRIENDS_LIST" ||
+    isUserStorageKey(e.key, "FRIENDS_LIST") ||
     e.key === SHOW_CUSTOM_AVATARS_KEY ||
     e.key === "ft_pwa_friends_custom"
   ) {
@@ -396,7 +404,7 @@ function initAppListeners(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       refreshActiveTab();
-      healPush();
+      void healPush();
       // A theme change made on the desktop should show up when the app is
       // reopened from the home screen.
       void syncThemeFromCloud();
@@ -411,8 +419,10 @@ function initAppListeners(): void {
 }
 
 /** Re-registers a rotated push subscription with the worker. */
-function healPush(): void {
+async function healPush(): Promise<void> {
   if (mockMode || !getSession()) return;
+  await reconcilePushOwner();
+  if (!getSession()) return;
   void syncPushSubscription();
   void ensurePushSubscription();
   void syncEvalTrackingIfEnabled();
@@ -554,6 +564,7 @@ async function boot(): Promise<void> {
   onInstallAvailability(refreshPreApp);
   onPushSubscriptionChange(() => void syncPushSubscription());
   initAppListeners();
+  purgeLegacyUserStorage();
 
   // `?down=1`: preview the outage screen before 42 actually fails.
   if (downPreview) {
@@ -597,6 +608,7 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
 
   if (params.get("error") === "not_registered") {
+    takeOAuthState();
     history.replaceState(null, "", "/");
     preAppScreen = null;
     render(blockedScreen(), app());
@@ -605,11 +617,20 @@ async function boot(): Promise<void> {
 
   const code = params.get("code");
   if (code) {
-    try {
-      const { token, login } = await exchangeCode(code);
-      setSession(token, login);
-    } catch {
-      /* fall through to sign-in */
+    const returnedState = params.get("state");
+    const expectedState = takeOAuthState();
+    if (returnedState && expectedState && returnedState === expectedState) {
+      try {
+        const { token, login } = await exchangeCode(code);
+        const previousLogin = getSession()?.login.trim().toLowerCase();
+        if (previousLogin && previousLogin !== login.trim().toLowerCase()) {
+          await discardPushSubscription();
+          clearUserStorage();
+        }
+        setSession(token, login);
+      } catch {
+        /* fall through to sign-in */
+      }
     }
     history.replaceState(null, "", "/");
   }
@@ -632,8 +653,11 @@ async function boot(): Promise<void> {
     if (sessionExpired) return;
     sessionExpired = true;
     sessionStorage.setItem("ft_pwa_expired", "1");
-    forgetSession();
-    location.reload();
+    clearUserStorage();
+    void discardPushSubscription().finally(() => {
+      forgetSession();
+      location.reload();
+    });
   });
 
   setRefresh(renderBody);
@@ -641,7 +665,7 @@ async function boot(): Promise<void> {
   initRouter(renderRoute);
   initPullRefresh();
   gateCampusTabs();
-  healPush();
+  void healPush();
   void syncThemeFromCloud();
   hydrateCaches();
   renderRoute();

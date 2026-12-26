@@ -3,6 +3,7 @@ import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import type { UserProfile } from "../data.ts";
 import { getBlob, updateBlob, uploadProfileImage } from "../data.ts";
 import { ACCENT_DEFAULT } from "../lib/accent.ts";
+import { avatarImageStyle, safeCssUrl } from "../lib/avatar.ts";
 import { lockScroll, unlockScroll } from "../lib/scroll-lock.ts";
 import { mockMode } from "../mock.ts";
 import X_SVG from "../assets/x.svg?raw";
@@ -145,7 +146,7 @@ function backgroundStyle(state: EditorState, banner: string | null): string {
               : "cover";
       const repeat = state.backgroundMode === "tile" ? "repeat" : "no-repeat";
       const position = state.backgroundMode === "tile" ? "top left" : "center";
-      return `background-image:url('${url}');background-size:${size};background-repeat:${repeat};background-position:${position};`;
+      return `background-image:url('${safeCssUrl(url)}');background-size:${size};background-repeat:${repeat};background-position:${position};`;
     }
   } else if (state.backgroundKind === "color") {
     return `background-color:${hex6(state.backgroundColor, state.accent)};`;
@@ -153,7 +154,7 @@ function backgroundStyle(state: EditorState, banner: string | null): string {
   // No background image/colour: the extension's banner still fills the strip.
   const fallback = safeHttpUrl(banner);
   if (fallback) {
-    return `background-image:url('${fallback}');background-size:cover;background-repeat:no-repeat;background-position:center;`;
+    return `background-image:url('${safeCssUrl(fallback)}');background-size:cover;background-repeat:no-repeat;background-position:center;`;
   }
   return accentGradient(state.accent);
 }
@@ -375,7 +376,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
         (url) => html`<button
           type="button"
           class="size-8 shrink-0 rounded-lg border border-base-300 bg-cover bg-center"
-          style="background-image:url('${url}');background-size:cover;background-position:center;"
+          style="background-image:url('${safeCssUrl(url)}');background-size:cover;background-position:center;"
           title=${url}
           aria-label="Use ${url}"
           @click=${() => pickHistory(url)}
@@ -498,8 +499,6 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
 
   const pictureSection = () => {
     const custom = safeHttpUrl(state.avatar);
-    const shape =
-      profile.visuals.avatarShape === "square" ? "0" : "9999px";
     return html`
       <div class="flex flex-col gap-2">
         <div class="flex gap-2">
@@ -532,8 +531,13 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
               <div
                 id="ft-avatar-editor-preview"
                 class="relative size-40 shrink-0 overflow-hidden border-2 border-base-300"
-                style="border-radius:${shape};background-image:url('${custom}');background-size:${state.avatarScale}%;background-position:${state.avatarPosX}% ${state.avatarPosY}%;background-repeat:no-repeat;background-color:${profile
-                  .visuals.avatarBg || "transparent"};touch-action:none;cursor:grab;"
+                style="${avatarImageStyle(custom, {
+                  avatarShape: profile.visuals.avatarShape,
+                  avatarScale: state.avatarScale,
+                  avatarPosX: state.avatarPosX,
+                  avatarPosY: state.avatarPosY,
+                  avatarBg: profile.visuals.avatarBg,
+                })}touch-action:none;cursor:grab;"
                 @pointerdown=${startDrag}
                 @pointermove=${moveDrag}
                 @pointerup=${endDrag}
@@ -725,7 +729,7 @@ export function openProfileEditor(options: ProfileEditorOptions): void {
                         ? ""
                         : "bg-base-300 flex items-center justify-center text-xl font-bold"}"
                       style="${avatarPreview
-                        ? `background-image:url('${avatarPreview}');background-size:${custom
+                        ? `background-image:url('${safeCssUrl(avatarPreview)}');background-size:${custom
                             ? `${state.avatarScale}%`
                             : "cover"};background-position:${custom
                             ? `${state.avatarPosX}% ${state.avatarPosY}%`

@@ -1,5 +1,40 @@
-import { workerFetch, workerUrl } from "./api.ts";
+import { getSession, workerFetch, workerUrl } from "./api.ts";
 import { clearPendingPush, readPendingPush } from "./lib/push-store.ts";
+import { writePushState } from "./lib/push-state.ts";
+
+/** Account that registered the browser's current push subscription. */
+const PUSH_OWNER_KEY = "ft_pwa_push_login";
+
+function readPushOwner(): string | null {
+  try {
+    return localStorage.getItem(PUSH_OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function clearPushOwner(): void {
+  try {
+    localStorage.removeItem(PUSH_OWNER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function ownerMatchesSession(): boolean {
+  const owner = readPushOwner();
+  const session = getSession();
+  if (!owner || !session) return false;
+  return owner === session.login.trim().toLowerCase();
+}
+
+function setPushOwner(login: string): void {
+  try {
+    localStorage.setItem(PUSH_OWNER_KEY, login.trim().toLowerCase());
+  } catch {
+    /* ignore */
+  }
+}
 
 export function pushSupported(): boolean {
   return (
@@ -85,38 +120,80 @@ export async function enablePush(): Promise<void> {
     }));
 
   const json = sub.toJSON();
-  await workerFetch("/api/v1/private/push/subscribe", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      endpoint: json.endpoint,
-      keys: json.keys,
-      timeZone: deviceTimeZone(),
-    }),
-  });
+  await postSubscription(json);
+  await clearPendingPush().catch(() => {});
 }
 
+/** Unsubscribes this browser and removes the endpoint from the signed-in
+ *  account on the worker. Safe to call during logout while the session is
+ *  still valid; local push state is cleared even if the request fails. */
 export async function disablePush(): Promise<void> {
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription();
-  if (!sub) return;
   try {
-    await workerFetch("/api/v1/private/push/unsubscribe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: sub.endpoint }),
-    });
-  } catch {
-    /* best effort */
+    if (!pushSupported()) return;
+    let reg: ServiceWorkerRegistration | null | undefined;
+    try {
+      reg = await navigator.serviceWorker.getRegistration();
+    } catch {
+      return;
+    }
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    try {
+      await workerFetch("/api/v1/private/push/unsubscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+      });
+    } catch {
+      /* best effort */
+    }
+    try {
+      await sub.unsubscribe();
+    } catch {
+      /* best effort */
+    }
+  } finally {
+    clearPushOwner();
+    writePushState(false);
   }
-  await sub.unsubscribe();
+}
+
+/** Drops the browser subscription without calling the worker. Used when the
+ *  session expired or changed and the old account can no longer be told. */
+export async function discardPushSubscription(): Promise<void> {
+  try {
+    await clearPendingPush();
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (pushSupported()) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = await reg?.pushManager.getSubscription();
+      await sub?.unsubscribe();
+    }
+  } catch {
+    /* ignore */
+  } finally {
+    clearPushOwner();
+    writePushState(false);
+  }
+}
+
+/** Stops notifications for a different account before it signs in on this device. */
+export async function reconcilePushOwner(): Promise<void> {
+  const owner = readPushOwner();
+  const session = getSession();
+  if (!owner || !session) return;
+  if (owner === session.login.trim().toLowerCase()) return;
+  await discardPushSubscription();
 }
 
 async function postSubscription(sub: {
   endpoint?: string;
   keys?: { p256dh?: string; auth?: string };
 }): Promise<void> {
-  await workerFetch("/api/v1/private/push/subscribe", {
+  const res = await workerFetch("/api/v1/private/push/subscribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -125,11 +202,15 @@ async function postSubscription(sub: {
       timeZone: deviceTimeZone(),
     }),
   });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const login = getSession()?.login;
+  if (login) setPushOwner(login);
 }
 
 /** Re-registers a subscription the service worker rotated while we were closed. */
 export async function syncPushSubscription(): Promise<void> {
   if (!pushSupported()) return;
+  if (!ownerMatchesSession()) return;
   const pending = await readPendingPush();
   if (!pending) return;
   try {
@@ -145,6 +226,8 @@ export async function ensurePushSubscription(): Promise<void> {
   if (!pushSupported()) return;
   if (typeof Notification === "undefined") return;
   if (Notification.permission !== "granted") return;
+  // Only heal a subscription that was explicitly enabled for this account.
+  if (!ownerMatchesSession()) return;
   const sub = await getExistingSubscription();
   if (!sub) return;
   try {
@@ -327,6 +410,7 @@ export async function syncEvalTrackingIfEnabled(): Promise<void> {
   if (!pushSupported()) return;
   if (typeof Notification === "undefined") return;
   if (Notification.permission !== "granted") return;
+  if (!ownerMatchesSession()) return;
   const sub = await getExistingSubscription();
   if (!sub) return;
   try {

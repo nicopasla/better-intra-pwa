@@ -20,6 +20,7 @@ export function workerUrl(path: string): string {
 const TOKEN_KEY = "ft_pwa_token";
 const LOGIN_KEY = "ft_pwa_login";
 const DEVICE_KEY = "ft_pwa_device";
+const OAUTH_STATE_KEY = "ft_pwa_oauth_state";
 
 /** Stable per-device name so repeated phone logins collapse into one session. */
 export function getDeviceName(): string {
@@ -83,7 +84,29 @@ export function loginUrl(): string {
   const redirect = new URL(`${location.origin}/`);
   const device = getDeviceName();
   if (device) redirect.searchParams.set("ft_device", device);
+  // Correlate the callback with this login attempt so a leaked/injected code
+  // cannot silently switch the signed-in account.
+  const state = crypto.randomUUID();
+  try {
+    // localStorage (not sessionStorage) so the callback can still be verified
+    // if the OAuth round-trip happens in another browsing context.
+    localStorage.setItem(OAUTH_STATE_KEY, state);
+  } catch {
+    /* storage disabled — callback will be rejected below */
+  }
+  redirect.searchParams.set("state", state);
   return `${WORKER_URL}/login?redirect_uri=${encodeURIComponent(redirect.toString())}`;
+}
+
+/** Reads and clears the OAuth state created by loginUrl(). */
+export function takeOAuthState(): string | null {
+  try {
+    const state = localStorage.getItem(OAUTH_STATE_KEY);
+    localStorage.removeItem(OAUTH_STATE_KEY);
+    return state;
+  } catch {
+    return null;
+  }
 }
 
 export async function exchangeCode(

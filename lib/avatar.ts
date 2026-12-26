@@ -58,6 +58,57 @@ export function customAvatarUrl(value?: string | null): string | null {
   }
 }
 
+export interface AvatarImageVisuals {
+  avatarShape?: "round" | "square";
+  avatarPosX?: number;
+  avatarPosY?: number;
+  avatarScale?: number;
+  avatarBg?: string | null;
+}
+
+const clampPercent = (value: unknown, fallback: number): number => {
+  const n =
+    typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  return Math.max(0, Math.min(100, n));
+};
+
+const safeAvatarBg = (value: string | null | undefined): string => {
+  const raw = (value ?? "").trim();
+  if (raw === "transparent") return raw;
+  return /^#[0-9a-f]{3,8}$/i.test(raw) ? raw : "transparent";
+};
+
+/** Encodes characters that could break out of a CSS `url('…')` string. */
+export function safeCssUrl(url: string): string {
+  return url.replace(
+    /['"()\\\s]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`,
+  );
+}
+
+/**
+ * Inline background style for a custom avatar. The URL is restricted to
+ * http(s) and percent-encoded for CSS so a crafted profile value cannot inject
+ * declarations (e.g. a fixed full-screen overlay) into the page.
+ */
+export function avatarImageStyle(
+  value: string | null | undefined,
+  visuals: AvatarImageVisuals = {},
+): string {
+  const url = customAvatarUrl(value);
+  if (!url) return "";
+  const shape = visuals.avatarShape === "square" ? "0" : "9999px";
+  const scale =
+    typeof visuals.avatarScale === "number" &&
+    Number.isFinite(visuals.avatarScale)
+      ? Math.max(10, Math.min(400, visuals.avatarScale))
+      : 100;
+  const posX = clampPercent(visuals.avatarPosX, 50);
+  const posY = clampPercent(visuals.avatarPosY, 50);
+  const bg = safeAvatarBg(visuals.avatarBg);
+  return `border-radius:${shape};background-image:url('${safeCssUrl(url)}');background-size:${scale}%;background-position:${posX}% ${posY}%;background-color:${bg};background-repeat:no-repeat;`;
+}
+
 /**
  * Fully local avatar for the cluster map: deterministic colour + initial,
  * emitted as an SVG data URI. No network request and no 42 CDN access.

@@ -1,6 +1,11 @@
 import { workerFetch, getSession } from "../../api.ts";
 import { getBlob, updateBlob } from "../../data.ts";
 import { mock, mockMode } from "../../mock.ts";
+import {
+  readUserStorage,
+  writeUserStorage,
+  removeUserStorage,
+} from "../../lib/user-storage.ts";
 
 export interface FriendData {
   login: string;
@@ -23,29 +28,21 @@ export interface FriendData {
   lastOnlineTimestamp: number | null;
 }
 
-const LIST_KEY = "FRIENDS_LIST";
+const LIST_STORAGE_KEY = "FRIENDS_LIST";
+const CACHE_STORAGE_KEY = "FRIENDS_DATA_CACHE";
 const normalize = (logins: string[]) => Array.from(new Set(logins)) as string[];
 
 function readLocalList(): string[] {
-  try {
-    const raw = localStorage.getItem(LIST_KEY);
-    const val = raw ? JSON.parse(raw) : [];
-    return normalize(
-      (Array.isArray(val) ? val : []).map((l: string) =>
-        String(l).trim().toLowerCase(),
-      ),
-    );
-  } catch {
-    return [];
-  }
+  const val = readUserStorage<string[]>(LIST_STORAGE_KEY);
+  return normalize(
+    (Array.isArray(val) ? val : []).map((l) =>
+      String(l).trim().toLowerCase(),
+    ),
+  );
 }
 
 function writeLocalList(logins: string[]): void {
-  try {
-    localStorage.setItem(LIST_KEY, JSON.stringify(logins));
-  } catch {
-    /* ignore */
-  }
+  writeUserStorage(LIST_STORAGE_KEY, logins);
 }
 
 export async function getFriendsList(): Promise<string[]> {
@@ -54,33 +51,33 @@ export async function getFriendsList(): Promise<string[]> {
     return Array.isArray(list) ? (list as string[]) : [];
   }
   const local = readLocalList();
-  let remote: string[] = [];
   try {
     const blob = await getBlob();
     const raw = blob.settings?.FRIENDS_LIST;
-    if (Array.isArray(raw)) {
-      remote = normalize(
-        (raw as string[]).map((l) => String(l).trim().toLowerCase()),
-      );
-    }
-  } catch {
-    /* offline / not signed in — fall back to local */
-  }
-  if (remote.length > 0) {
+    // A successful read with no/empty list is authoritative: an empty cloud
+    // list must clear the local copy instead of reviving stale friends.
+    const remote = Array.isArray(raw)
+      ? normalize((raw as string[]).map((l) => String(l).trim().toLowerCase()))
+      : [];
     writeLocalList(remote);
     return remote;
-  }
-  if (local.length > 0) {
-    writeLocalList(local);
+  } catch {
+    /* offline / not signed in — fall back to local */
     return local;
   }
-  if (remote.length === 0 && local.length === 0) return [];
-  return [];
 }
 
 export async function saveFriendsList(logins: string[]): Promise<void> {
-  localStorage.setItem(LIST_KEY, JSON.stringify(logins));
-  void updateBlob({ FRIENDS_LIST: logins }).catch(() => undefined);
+  const previous = readLocalList();
+  writeLocalList(logins);
+  try {
+    await updateBlob({ FRIENDS_LIST: logins });
+  } catch (error) {
+    // Don't leave a local change that the cloud never accepted: the next
+    // read would otherwise silently lose it (or keep showing it offline).
+    writeLocalList(previous);
+    throw error;
+  }
 }
 
 export async function addFriend(login: string): Promise<void> {
@@ -100,7 +97,6 @@ export async function isFriend(login: string): Promise<boolean> {
   return list.includes(login.trim().toLowerCase());
 }
 
-const CACHE_KEY = "FRIENDS_DATA_CACHE";
 /** Cached friends render immediately; auto-revalidate after this long. */
 export const AUTO_REFRESH_MS = 15 * 60_000;
 /** Snapshot age after which online dots are presented as stale. */
@@ -112,15 +108,10 @@ export interface FriendsCacheEntry {
 }
 
 async function getCachedData(): Promise<FriendsCacheEntry | null> {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    const val = raw ? JSON.parse(raw) : null;
-    if (val && Array.isArray(val.data) && typeof val.timestamp === "number")
-      return val;
-    return null;
-  } catch {
-    return null;
-  }
+  const val = readUserStorage<FriendsCacheEntry>(CACHE_STORAGE_KEY);
+  if (val && Array.isArray(val.data) && typeof val.timestamp === "number")
+    return val;
+  return null;
 }
 
 /** Reads the stored list at any age, without touching the network. */
@@ -129,18 +120,11 @@ export function readFriendsCache(): Promise<FriendsCacheEntry | null> {
 }
 
 function setCachedData(data: FriendData[]): void {
-  try {
-    localStorage.setItem(
-      CACHE_KEY,
-      JSON.stringify({ data, timestamp: Date.now() }),
-    );
-  } catch {
-    /* ignore */
-  }
+  writeUserStorage(CACHE_STORAGE_KEY, { data, timestamp: Date.now() });
 }
 
 export async function clearFriendsCache(): Promise<void> {
-  localStorage.removeItem(CACHE_KEY);
+  removeUserStorage(CACHE_STORAGE_KEY);
 }
 
 export async function fetchFriendsData(

@@ -45,6 +45,7 @@ import {
   PWA_REPO_URL,
 } from "../lib/community.ts";
 import { clearCache, resetData } from "../lib/app-data.ts";
+import { clearUserStorage } from "../lib/user-storage.ts";
 import {
   readNotifyTypes,
   readPushState,
@@ -1218,11 +1219,20 @@ async function onLogout() {
   if (!window.confirm("Sign out of Better Intra on this phone?")) return;
   busy = true;
   refresh();
+  // Remove this device's push endpoint for the account being signed out while
+  // its session is still valid, and drop the browser subscription too.
+  try {
+    await disablePush();
+  } catch {
+    /* best effort */
+  }
   try {
     await logout();
   } catch {
     /* ignore */
   }
+  writePushState(false);
+  clearUserStorage();
   clearSession();
   location.reload();
 }

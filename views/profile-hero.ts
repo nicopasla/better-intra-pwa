@@ -3,9 +3,11 @@ import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import type { UserProfile, UserVisuals } from "../data.ts";
 import { mockMode } from "../mock.ts";
 import {
+  avatarImageStyle,
   avatarLoaded,
   customAvatarUrl,
   initialsAvatar,
+  safeCssUrl,
 } from "../lib/avatar.ts";
 import { saveData } from "../lib/network.ts";
 import { nameTip } from "../lib/names.ts";
@@ -394,10 +396,7 @@ function avatarBlock(p: UserProfile, opts: ProfileHeroOptions): TemplateResult {
     if (showCustom) {
       return html`<div
         class="${size} ring-4 ring-base-100"
-        style="border-radius:${v.avatarShape === "square"
-          ? "0"
-          : "9999px"};background-image:url('${customSrc ??
-        ""}');background-size:${v.avatarScale}%;background-position:${v.avatarPosX}% ${v.avatarPosY}%;background-color:${v.avatarBg};background-repeat:no-repeat;"
+        style="${avatarImageStyle(customSrc, v)}"
       ></div>`;
     }
     if (opts.avatarFailed || !src) {
@@ -504,7 +503,7 @@ function imageStyle(url: string, mode: string, color: string | null): string {
           : "cover";
   const repeat = mode === "tile" ? "repeat" : "no-repeat";
   const position = mode === "tile" ? "top left" : "center";
-  return `background-image:url('${url}');background-size:${size};background-repeat:${repeat};background-position:${position};${color ? `background-color:${color};` : ""}`;
+  return `background-image:url('${safeCssUrl(url)}');background-size:${size};background-repeat:${repeat};background-position:${position};${color ? `background-color:${color};` : ""}`;
 }
 
 function heroStyle(v: UserVisuals, accent: string): string {

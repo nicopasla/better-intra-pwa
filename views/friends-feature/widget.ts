@@ -22,7 +22,12 @@ import {
 } from "../../lib/long-press.ts";
 import { refresh } from "../../refresh.ts";
 import { navigateToSeat } from "../../shell.ts";
-import { AVATARS_ENABLED, avatarLoaded } from "../../lib/avatar.ts";
+import {
+  AVATARS_ENABLED,
+  avatarImageStyle,
+  avatarLoaded,
+  customAvatarUrl,
+} from "../../lib/avatar.ts";
 import { rowSkeleton } from "../../lib/skeletons.ts";
 import FRIENDS_SVG from "../../assets/friends.svg?raw";
 import GHOST_SVG from "../../assets/ghost.svg?raw";
@@ -75,18 +80,18 @@ function renderFriendRow(
   staleOnline = false,
 ) {
   const medalClass = rank >= 0 && rank < MEDALS.length ? MEDALS[rank] : "";
+  const customSrc = saveData ? null : customAvatarUrl(friend.customAvatar);
   const hasCustom = !!(
-    !saveData &&
     showCustomAvatars &&
-    friend.customAvatar &&
-    friend.customAvatar !== friend.avatar
+    customSrc &&
+    customSrc !== friend.avatar
   );
   const showingOriginal = showingOriginalAvatars.get(friend.login) ?? false;
   const showCustom = hasCustom && !showingOriginal;
   const currentSrc = saveData
     ? null
-    : hasCustom && !showingOriginal
-      ? friend.customAvatar
+    : showCustom
+      ? customSrc
       : (friend.avatarUrl ?? (AVATARS_ENABLED ? friend.avatar : null));
   const toggleTitle = hasCustom
     ? showingOriginal
@@ -118,13 +123,7 @@ function renderFriendRow(
               ${showCustom
                 ? html`<div
                     class="w-14 h-14 rounded-full cursor-pointer ${medalClass}"
-                    style="border-radius:${friend.avatarShape === "square"
-                      ? "0"
-                      : "9999px"};background-image:url(${currentSrc});background-size:${friend.avatarScale ??
-                    100}%;background-position:${friend.avatarPosX ??
-                    50}% ${friend.avatarPosY ??
-                    50}%;background-color:${friend.avatarBg ||
-                    "transparent"};background-repeat:no-repeat;"
+                    style="${avatarImageStyle(currentSrc, friend)}"
                     data-tip="${toggleTitle}"
                     @click="${toggleCustom}"
                   ></div>`
@@ -1260,14 +1259,28 @@ export async function initFriendsFeature(onUpdate: () => void): Promise<void> {
         )
       )
         return;
+      const failed = new Set<string>();
       for (const login of _state.selected) {
-        await removeFriend(login);
+        try {
+          await removeFriend(login);
+        } catch {
+          failed.add(login);
+        }
       }
-      const removed = new Set(_state.selected);
+      const removed = new Set(
+        _state.selected.filter((login) => !failed.has(login)),
+      );
       _state.friends = _state.friends.filter((f) => !removed.has(f.login));
       _state.loadError = false;
-      _state.deleteMode = false;
-      _state.selected = [];
+      _state.deleteMode = failed.size > 0;
+      _state.selected = [...failed];
+      if (failed.size > 0) {
+        alert(
+          `Couldn't remove ${failed.size} friend${
+            failed.size === 1 ? "" : "s"
+          }. Check your connection and try again.`,
+        );
+      }
       emit();
     },
     onCancelDelete: () => {

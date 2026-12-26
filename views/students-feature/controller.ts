@@ -129,9 +129,20 @@ export function initStudentsFeature(onUpdate: () => void): void {
   let searchTimeout: number | null = null;
   let isMaximized = false;
   let disposed = false;
+  /** Monotonic id so only the latest students request may update state. */
+  let requestSeq = 0;
+  /** A reset (search/sort/filter/initial) is in flight; block load-more. */
+  let resetInFlight = false;
 
   const loadStudentsPage = async (reset: boolean) => {
+    if (!reset) {
+      if (loadingMore || resetInFlight || entries.length >= filteredTotal) return;
+      loadingMore = true;
+      rerender();
+    }
+    const requestId = ++requestSeq;
     if (reset) {
+      resetInFlight = true;
       // Keep the current list while a search/sort/filter request runs: swapping
       // it for the skeleton collapses the scroll area, and on iOS that drops the
       // visual viewport so the focused search input slides behind the keyboard.
@@ -140,10 +151,6 @@ export function initStudentsFeature(onUpdate: () => void): void {
         loading = true;
         rerender();
       }
-    } else {
-      if (loadingMore || entries.length >= filteredTotal) return;
-      loadingMore = true;
-      rerender();
     }
 
     const res = await fetchStudentsPage({
@@ -156,7 +163,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
       poolYear,
       query,
     });
-    if (disposed) return;
+    if (disposed || requestId !== requestSeq) return;
 
     if (res?.unauthorized) {
       entries = [];
@@ -191,6 +198,7 @@ export function initStudentsFeature(onUpdate: () => void): void {
 
     loading = false;
     loadingMore = false;
+    resetInFlight = false;
     rerender();
   };
 
@@ -199,11 +207,13 @@ export function initStudentsFeature(onUpdate: () => void): void {
       await loadStudentsPage(true);
       return;
     }
+    const requestId = ++requestSeq;
+    resetInFlight = false;
     loading = true;
     authError = false;
     rerender();
     const res = await fetchFutureStudents();
-    if (disposed) return;
+    if (disposed || requestId !== requestSeq) return;
     if (res?.unauthorized) {
       entries = [];
       lastFetched = 0;
@@ -242,6 +252,9 @@ export function initStudentsFeature(onUpdate: () => void): void {
       query = value;
       visibleCount = INITIAL_VISIBLE_COUNT;
       if (searchTimeout !== null) window.clearTimeout(searchTimeout);
+      // Invalidate in-flight responses immediately while the next request is
+      // debounced, so a stale search can't flash or append to the new one.
+      requestSeq++;
       searchTimeout = window.setTimeout(() => {
         if (tab === "students") {
           void loadStudentsPage(true);

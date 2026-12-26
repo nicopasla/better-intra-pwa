@@ -46,11 +46,17 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
+  // Cross-origin requests (the worker API, campus maps, avatars, …) are not
+  // cached in the shell. Let the browser handle them directly so offline
+  // errors reject normally instead of being masked by a fallback response.
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
     fetch(req)
       .then((res) => {
         // Cache successful same-origin responses (hashed assets, manifest, …).
-        if (res.ok && new URL(req.url).origin === self.location.origin) {
+        if (res.ok) {
           const clone = res.clone();
           caches
             .open(SHELL_CACHE)
@@ -59,17 +65,15 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() =>
-        caches.match(req).then(
-          (hit) =>
-            hit ||
-            // Offline fallback: serve the cached app shell for navigations.
-            caches.match(
-              self.registration.scope +
-                (req.mode === "navigate" ? "index.html" : ""),
-            ),
-        ),
-      ),
+      .catch(async () => {
+        const hit = await caches.match(req);
+        if (hit) return hit;
+        // Offline fallback only for navigations: serve the cached app shell.
+        if (req.mode === "navigate") {
+          return caches.match(self.registration.scope + "index.html");
+        }
+        return Response.error();
+      }),
   );
 });
 

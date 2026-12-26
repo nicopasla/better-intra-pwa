@@ -8,6 +8,7 @@ import { lockScroll, unlockScroll } from "../lib/scroll-lock.ts";
 import {
   AVATARS_ENABLED,
   avatarErrorFallback,
+  avatarImageStyle,
   avatarLoaded,
   customAvatarUrl,
   initialsAvatar,
@@ -66,7 +67,6 @@ export function openEvalDialog(e: UpcomingEval, login: string): void {
     const u = user;
     const visual = u.visuals;
     const customSrc = customAvatarUrl(visual.customAvatar);
-    const square = visual.avatarShape === "square";
     const showCustom = Boolean(customSrc) && !showOriginalAvatar;
     const avatarSrc = u.avatarUrl ?? (AVATARS_ENABLED ? u.avatar : null);
     return html`
@@ -93,9 +93,7 @@ export function openEvalDialog(e: UpcomingEval, login: string): void {
             ${showCustom
               ? html`<div
                   class="w-full h-full"
-                  style="border-radius:${square
-                    ? "0"
-                    : "9999px"};background-image:url('${customSrc}');background-size:${visual.avatarScale}%;background-position:${visual.avatarPosX}% ${visual.avatarPosY}%;background-color:${visual.avatarBg};background-repeat:no-repeat;"
+                  style="${avatarImageStyle(customSrc, visual)}"
                 ></div>`
               : avatarSrc
                 ? html`<img
