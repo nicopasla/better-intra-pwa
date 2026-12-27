@@ -73,6 +73,10 @@ On your phone the site only works once it's installed. If you open it in a brows
 - [Better Intra extension](https://github.com/nicopasla/better-intra): the desktop browser extension this app is built alongside.
 - [Better Intra Worker](https://github.com/nicopasla/better-intra-worker): the backend that powers sync and notifications.
 
+## Credits
+
+- [42 School Badges](https://github.com/SaraFreitas-dev/42_School_Badges) by Sara Freitas (`SaraFreitas-dev`) — collectible badge artwork shown in the Achievements tab, loaded from the repository's raw GitHub SVG URLs.
+
 ## License
 
 [MIT](./LICENSE)

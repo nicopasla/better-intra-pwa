@@ -9,6 +9,12 @@ import { isRetryableError, friendlyError, Retrier } from "../lib/retry.ts";
 import { observeTabsOverflow, segmentedTabs } from "../lib/segmented-tabs.ts";
 import { dateTime } from "../lib/format.ts";
 import { profileTabSkeleton } from "../lib/skeletons.ts";
+import {
+  earnedSchoolBadges,
+  SCHOOL_BADGES_REPO_URL,
+  type SchoolBadge,
+  type SchoolBadgeTier,
+} from "../lib/school-badges.ts";
 import TROPHY_SVG from "../assets/trophy.svg?raw";
 import RETRY_SVG from "../assets/retry.svg?raw";
 
@@ -446,8 +452,39 @@ function achievementFallbackIcon() {
   >`;
 }
 
+const SCHOOL_BADGE_TIER_COLORS: Record<SchoolBadgeTier, string> = {
+  project: "#a855f7",
+  bonus: "#eab308",
+  exam: "#06b6d4",
+};
+
+function schoolBadgeCard(badge: SchoolBadge) {
+  return html`<a
+    href="${SCHOOL_BADGES_REPO_URL}"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="flex min-w-0 flex-col items-center gap-1.5 rounded-xl border-2 border-base-300 bg-base-200/30 p-2 no-underline text-base-content transition-colors hover:bg-base-200/70"
+    style="border-color:${SCHOOL_BADGE_TIER_COLORS[badge.tier]};"
+    title="${badge.label}"
+  >
+    <img
+      src="${badge.url}"
+      alt="${badge.label}"
+      class="aspect-square w-full object-contain"
+      loading="lazy"
+      decoding="async"
+      referrerpolicy="no-referrer"
+    />
+    <span
+      class="line-clamp-2 text-center text-[0.7rem] font-semibold leading-tight"
+      >${badge.label}</span
+    >
+  </a>`;
+}
+
 function achievementsTab(m: Me, showStale = false) {
-  const title = `Achievements (${m.achievementsCount})`;
+  const schoolBadges = earnedSchoolBadges(m.projects);
+  const title = `Achievements (${m.achievementsCount + schoolBadges.length})`;
   return html`
     <div class="ft-panel-fixed px-4" data-no-swipe>
       ${showStale ? staleBanner() : ""}
@@ -456,49 +493,83 @@ function achievementsTab(m: Me, showStale = false) {
       >
         <div class="card-body ft-card-tight min-h-0 flex flex-col">
           <h2 class="card-title text-base">${title}</h2>
-          ${m.achievements.length === 0
-            ? html`<p class="text-sm opacity-60">No achievements yet.</p>`
-            : html`<ul
-                class="list ft-achievements-scroll ft-panel-scroll min-h-0"
+          <div class="ft-achievements-scroll ft-panel-scroll min-h-0">
+            <section class="pb-3">
+              <h3
+                class="mb-2 text-xs font-bold uppercase tracking-wide opacity-60"
               >
-                ${m.achievements.map((a) => {
-                  // Only the signed proxy can serve these cross-origin; the
-                  // raw CDN path always 403s in the PWA.
-                  const icon = usableIcon(a.imageUrl);
-                  const broken = !!icon && brokenAchievementIcons.has(icon);
-                  return html`
-                    <li class="list-row items-center">
-                      ${icon && !broken
-                        ? html`<img
-                            class="size-10 rounded-box skeleton"
-                            src="${icon}"
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            referrerpolicy="no-referrer"
-                            @error=${() => {
-                              brokenAchievementIcons.add(icon);
-                              refresh();
-                            }}
-                            @load=${(e: Event) => {
-                              const img =
-                                e.currentTarget as HTMLImageElement;
-                              img.classList.remove("skeleton");
-                            }}
-                          />`
-                        : achievementFallbackIcon()}
-                      <div class="list-col-grow min-w-0">
-                        <div class="font-semibold">${a.name}</div>
-                        ${a.description
-                          ? html`<div class="text-xs opacity-60 line-clamp-2">
-                              ${a.description}
-                            </div>`
-                          : ""}
-                      </div>
-                    </li>
-                  `;
-                })}
-              </ul>`}
+                42 School Badges (${schoolBadges.length})
+              </h3>
+              ${schoolBadges.length === 0
+                ? html`<p class="text-sm opacity-60">
+                    No school badges yet.
+                  </p>`
+                : html`<div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    ${schoolBadges.map(schoolBadgeCard)}
+                  </div>`}
+              <p class="mt-2 text-[0.7rem] opacity-50">
+                Badges from
+                <a
+                  class="link"
+                  href="${SCHOOL_BADGES_REPO_URL}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >SaraFreitas-dev/42_School_Badges</a
+                >
+              </p>
+            </section>
+            <section class="mt-2 border-t border-base-300 pt-3">
+              <h3
+                class="mb-1 text-xs font-bold uppercase tracking-wide opacity-60"
+              >
+                42 Achievements (${m.achievementsCount})
+              </h3>
+              ${m.achievements.length === 0
+                ? html`<p class="text-sm opacity-60">No achievements yet.</p>`
+                : html`<ul class="list">
+                    ${m.achievements.map((a) => {
+                      // Only the signed proxy can serve these cross-origin; the
+                      // raw CDN path always 403s in the PWA.
+                      const icon = usableIcon(a.imageUrl);
+                      const broken =
+                        !!icon && brokenAchievementIcons.has(icon);
+                      return html`
+                        <li class="list-row items-center">
+                          ${icon && !broken
+                            ? html`<img
+                                class="size-10 rounded-box skeleton"
+                                src="${icon}"
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                referrerpolicy="no-referrer"
+                                @error=${() => {
+                                  brokenAchievementIcons.add(icon);
+                                  refresh();
+                                }}
+                                @load=${(e: Event) => {
+                                  const img =
+                                    e.currentTarget as HTMLImageElement;
+                                  img.classList.remove("skeleton");
+                                }}
+                              />`
+                            : achievementFallbackIcon()}
+                          <div class="list-col-grow min-w-0">
+                            <div class="font-semibold">${a.name}</div>
+                            ${a.description
+                              ? html`<div
+                                  class="text-xs opacity-60 line-clamp-2"
+                                >
+                                  ${a.description}
+                                </div>`
+                              : ""}
+                          </div>
+                        </li>
+                      `;
+                    })}
+                  </ul>`}
+            </section>
+          </div>
         </div>
       </div>
     </div>

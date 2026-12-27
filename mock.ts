@@ -345,8 +345,8 @@ export const mock = {
     },
     blackholedAt: new Date(now + 120 * 86400000).toISOString(),
     projects: {
-      total: 36,
-      validated: 30,
+      total: 37,
+      validated: 31,
       failed: 4,
       inProgress: 2,
       active: [
@@ -508,6 +508,16 @@ export const mock = {
           validated: false,
           markedAt: new Date(now - 37 * 86400000).toISOString(),
           outstanding: 3,
+        },
+        {
+          id: 116,
+          name: "Exam Rank 02",
+          slug: "exam_rank_02",
+          occurrence: 0,
+          finalMark: 100,
+          validated: true,
+          markedAt: new Date(now - 40 * 86400000).toISOString(),
+          outstanding: 0,
         },
       ],
     },
