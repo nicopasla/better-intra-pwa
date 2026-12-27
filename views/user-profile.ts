@@ -22,6 +22,7 @@ import {
 } from "./friends-feature/friends.ts";
 import { accentFor, profileHero } from "./profile-hero.ts";
 import { weekCard as weekCardView, weekKey } from "./week-card.ts";
+import RETRY_SVG from "../assets/retry.svg?raw";
 
 const CACHE_TTL = 5 * 60_000;
 interface ProfileState {
@@ -336,8 +337,15 @@ const projectUrl = (p: { slug: string | null; id?: number | null }) =>
 
 const occurrenceBadge = (n: number) =>
   n > 0
-    ? html`<span class="badge badge-sm badge-ghost tabular-nums"
-        >${n} ${n === 1 ? "retry" : "retries"}</span
+    ? html`<span
+        class="badge badge-sm badge-ghost gap-1 px-1.5 tabular-nums"
+        title="${n} ${n === 1 ? "retry" : "retries"}"
+        >${n}${unsafeHTML(
+          RETRY_SVG.replace(
+            "<svg",
+            '<svg width="12" height="12" aria-hidden="true"',
+          ),
+        )}</span
       >`
     : "";
 
@@ -363,7 +371,7 @@ function projectsSection(p: UserProfile) {
                 >
                 <span class="flex items-center gap-1.5 shrink-0">
                   ${occurrenceBadge(proj.occurrence)}
-                  <span class="badge badge-warning badge-sm">in progress</span>
+                  <span class="badge badge-warning badge-lg">in progress</span>
                 </span>`;
               return html`<li class="py-2">
                 ${href

@@ -10,6 +10,7 @@ import { observeTabsOverflow, segmentedTabs } from "../lib/segmented-tabs.ts";
 import { dateTime } from "../lib/format.ts";
 import { profileTabSkeleton } from "../lib/skeletons.ts";
 import TROPHY_SVG from "../assets/trophy.svg?raw";
+import RETRY_SVG from "../assets/retry.svg?raw";
 
 type SubTab = "evaluations" | "projects" | "achievements";
 
@@ -274,8 +275,15 @@ const projectUrl = (p: { slug: string | null; id?: number | null }) =>
 
 const occurrenceBadge = (n: number) =>
   n > 0
-    ? html`<span class="badge badge-sm badge-ghost tabular-nums"
-        >${n} ${n === 1 ? "retry" : "retries"}</span
+    ? html`<span
+        class="badge badge-sm badge-ghost gap-1 px-1.5 tabular-nums"
+        title="${n} ${n === 1 ? "retry" : "retries"}"
+        >${n}${unsafeHTML(
+          RETRY_SVG.replace(
+            "<svg",
+            '<svg width="12" height="12" aria-hidden="true"',
+          ),
+        )}</span
       >`
     : "";
 
@@ -310,7 +318,7 @@ function projectsTab(m: Me, showStale = false) {
                     >
                     <span class="flex items-center gap-1.5 shrink-0">
                       ${occurrenceBadge(proj.occurrence)}
-                      <span class="badge badge-warning badge-sm"
+                      <span class="badge badge-warning badge-lg"
                         >in progress</span
                       >
                     </span>`;
