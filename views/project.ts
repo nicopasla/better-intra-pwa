@@ -182,9 +182,12 @@ export function refreshProject(): void {
 }
 
 function attemptKey(attempt: ProjectAttempt): string {
-  if (attempt.projectsUserId != null) return `pu:${attempt.projectsUserId}`;
-  const first = attempt.scaleTeams[0]?.id;
-  return first != null ? `st:${first}` : `attempt:${attempt.attempt}`;
+  const first = attempt.scaleTeams[0];
+  return [
+    attempt.attempt,
+    attempt.projectsUserId ?? "",
+    first?.team?.id ?? first?.id ?? "",
+  ].join(":");
 }
 
 function toggleAttempt(key: string): void {
