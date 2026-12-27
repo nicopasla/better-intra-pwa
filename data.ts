@@ -323,7 +323,7 @@ export interface ProjectScaleTeam {
   durationMinutes: number | null;
   grade: string | null;
   finalMark: number | null;
-  flag: { name: string; positive: boolean } | null;
+  flag: { id: number | null; name: string; positive: boolean } | null;
   scale: { id: number | null; name: string | null; kind: string | null } | null;
   comment: string | null;
   feedback: string | null;

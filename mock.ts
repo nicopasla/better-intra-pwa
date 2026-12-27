@@ -906,10 +906,12 @@ export const mock = {
       marvin: "Marvin Martian",
       jdoe: "John Doe",
     };
+    const avatar = catImage(hash % 100000);
     return {
       login: l,
       displayName: fullNames[l] ?? l.charAt(0).toUpperCase() + l.slice(1),
-      avatar: catImage(hash % 100000),
+      avatar,
+      avatarUrl: avatar,
       level: Number(((hash % 1800) / 100).toFixed(2)),
       grade: "Cadet",
       location:
@@ -978,7 +980,8 @@ export const mock = {
                 grade: source.validated ? "ok" : "fail",
                 finalMark: source.finalMark,
                 flag: {
-                  name: source.validated ? "Ok" : "Fail",
+                  id: source.validated ? 1 : 3,
+                  name: source.validated ? "Ok" : "Incomplete work",
                   positive: Boolean(source.validated),
                 },
                 scale: { id: 2, name: "Standard", kind: "standard" },

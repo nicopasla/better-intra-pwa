@@ -2,6 +2,7 @@ import { html } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import {
   projectScaleTeams,
+  userLookup,
   type ProjectAttempt,
   type ProjectScaleTeam,
   type ProjectScaleTeamsResponse,
@@ -11,6 +12,7 @@ import { refresh } from "../refresh.ts";
 import { navigateToUser } from "../shell.ts";
 import { isRetryableError, friendlyError, Retrier } from "../lib/retry.ts";
 import { dateTime } from "../lib/format.ts";
+import { flagIcon, flagTitle, flagTone } from "../lib/project-flags.ts";
 import CHEVRON_DOWN_SVG from "../assets/chevron-down.svg?raw";
 import ARROW_SHARE_SVG from "../assets/arrow_share.svg?raw";
 
@@ -32,6 +34,53 @@ const cache = new Map<
 >();
 
 const routeKey = (login: string, slug: string) => `${login}/${slug}`;
+
+/** Signed avatar URLs fetched on demand for evaluation participants. */
+const avatarCache = new Map<string, string>();
+const avatarPending = new Set<string>();
+const avatarFailed = new Set<string>();
+
+function collectPersons(data: ProjectScaleTeamsResponse): ScaleTeamPerson[] {
+  const out: ScaleTeamPerson[] = [];
+  for (const attempt of data.attempts) {
+    for (const team of attempt.scaleTeams) {
+      if (team.corrector) out.push(team.corrector);
+      out.push(...team.correcteds);
+      if (team.team) out.push(...team.team.users);
+    }
+  }
+  return out;
+}
+
+function loadMissingAvatars(
+  login: string,
+  slug: string,
+  data: ProjectScaleTeamsResponse,
+): void {
+  const missing = new Set<string>();
+  for (const person of collectPersons(data)) {
+    if (person.avatarUrl || avatarCache.has(person.login)) continue;
+    if (avatarFailed.has(person.login) || avatarPending.has(person.login)) {
+      continue;
+    }
+    missing.add(person.login);
+  }
+  for (const target of missing) {
+    avatarPending.add(target);
+    void userLookup(target)
+      .then((u) => {
+        if (u.avatarUrl) avatarCache.set(target, u.avatarUrl);
+        else avatarFailed.add(target);
+      })
+      .catch(() => {
+        avatarFailed.add(target);
+      })
+      .finally(() => {
+        avatarPending.delete(target);
+        if (state?.login === login && state.slug === slug) refresh();
+      });
+  }
+}
 
 const retrier = new Retrier(
   () => {
@@ -63,6 +112,7 @@ export function projectView(login: string, slug: string): unknown {
       expanded: new Set(),
     };
     if (!fresh) void loadProject(targetLogin, targetSlug, Boolean(hit));
+    if (hit) loadMissingAvatars(targetLogin, targetSlug, hit.data);
   }
   return projectPage();
 }
@@ -106,6 +156,7 @@ export async function loadProject(
       at: Date.now(),
       data,
     });
+    loadMissingAvatars(targetLogin, targetSlug, data);
   } catch (e) {
     if (!state || state.login !== targetLogin || state.slug !== targetSlug) {
       return;
@@ -149,13 +200,14 @@ function goBack(login: string): void {
 }
 
 function avatarBox(person: ScaleTeamPerson, sizeClass: string) {
+  const src = person.avatarUrl ?? avatarCache.get(person.login) ?? null;
   return html`<span
     class="relative inline-grid ${sizeClass} shrink-0 place-items-center overflow-hidden rounded-box bg-base-300 text-sm font-semibold"
     aria-hidden="true"
     >${person.login.charAt(0).toUpperCase()}
-    ${person.avatarUrl
+    ${src
       ? html`<img
-          src="${person.avatarUrl}"
+          src="${src}"
           alt=""
           class="absolute inset-0 size-full object-cover"
           loading="lazy"
@@ -190,16 +242,50 @@ function memberCard(person: ScaleTeamPerson) {
   </a>`;
 }
 
-function scaleTeamBlock(team: ProjectScaleTeam, ownerLogin: string) {
-  const statusLabel =
-    team.flag?.name ??
-    team.grade ??
-    (team.finalMark != null ? String(team.finalMark) : "Evaluated");
-  const statusTone = team.flag
-    ? team.flag.positive
+function flagIconBadge(flag: ProjectScaleTeam["flag"], size = 18) {
+  if (!flag) return "";
+  const tone = flagTone(flag);
+  const title = flagTitle(flag);
+  return html`<span
+    class="inline-flex shrink-0 ${tone === "success"
+      ? "text-success"
+      : "text-error"}"
+    title=${title}
+    aria-label=${title}
+    role="img"
+    >${icon(flagIcon(flag), size)}</span
+  >`;
+}
+
+function gradeBadge(
+  team: ProjectScaleTeam,
+  size: "sm" | "lg" = "lg",
+) {
+  const flag = team.flag;
+  const text =
+    team.finalMark != null
+      ? `${team.finalMark}%`
+      : team.grade
+        ? team.grade
+        : null;
+  if (!text) return "";
+  const sizeClass = size === "sm" ? "badge-sm" : "badge-lg";
+  if (!flag) {
+    return html`<span
+      class="badge ${sizeClass} badge-ghost font-bold tabular-nums"
+      >${text}</span
+    >`;
+  }
+  const tone = flagTone(flag);
+  return html`<span
+    class="badge ${sizeClass} ${tone === "success"
       ? "badge-success"
-      : "badge-error"
-    : "badge-ghost";
+      : "badge-error"} font-bold tabular-nums"
+    >${text}</span
+  >`;
+}
+
+function scaleTeamBlock(team: ProjectScaleTeam, ownerLogin: string) {
   const members =
     team.team?.users?.length
       ? team.team.users
@@ -215,10 +301,8 @@ function scaleTeamBlock(team: ProjectScaleTeam, ownerLogin: string) {
   const titleBits: string[] = [];
   if (team.beginAt) titleBits.push(dateTime(team.beginAt));
 
-  return html`<div
-    class="overflow-hidden rounded-box border border-base-300 bg-base-200/50"
-  >
-    <div class="flex items-start gap-3 p-3">
+  return html`<div class="flex flex-col">
+    <div class="flex items-start gap-3">
       ${corrector
         ? avatarBox(corrector, "size-12")
         : html`<span
@@ -245,23 +329,15 @@ function scaleTeamBlock(team: ProjectScaleTeam, ownerLogin: string) {
               ${titleBits.map((bit) => html`<span>${bit}</span>`)}
             </div>
           </div>
-          <div class="flex shrink-0 flex-col items-end gap-1">
-            <span class="badge badge-lg ${statusTone} font-bold"
-              >${statusLabel}</span
-            >
-            ${team.finalMark != null
-              ? html`<span
-                  class="badge badge-lg badge-outline font-bold tabular-nums"
-                  >${team.finalMark}%</span
-                >`
-              : ""}
+          <div class="flex shrink-0 items-center gap-1.5">
+            ${flagIconBadge(team.flag, 18)} ${gradeBadge(team)}
           </div>
         </div>
       </div>
     </div>
 
     ${showTeam
-      ? html`<div class="border-t border-base-300 px-3 py-3">
+      ? html`<div class="mt-3 border-t border-base-300 pt-3">
           <div class="mb-2 flex items-center gap-2">
             <span
               class="text-xs font-bold uppercase tracking-wide opacity-60"
@@ -282,11 +358,11 @@ function scaleTeamBlock(team: ProjectScaleTeam, ownerLogin: string) {
       : ""}
 
     ${team.comment
-      ? html`<div class="border-t border-base-300 px-3 py-3">
+      ? html`<div class="mt-3 border-t border-base-300 pt-3">
           <div
             class="mb-1.5 text-xs font-bold uppercase tracking-wide opacity-60"
           >
-            Comment
+            ${correctorName ? `Comment by ${correctorName}` : "Comment"}
           </div>
           <p
             class="whitespace-pre-wrap break-words rounded-xl border border-base-300 bg-base-100 p-3 text-left text-sm leading-relaxed"
@@ -294,11 +370,11 @@ function scaleTeamBlock(team: ProjectScaleTeam, ownerLogin: string) {
         </div>`
       : ""}
     ${team.feedback && team.feedback !== team.comment
-      ? html`<div class="border-t border-base-300 px-3 py-3">
+      ? html`<div class="mt-3 border-t border-base-300 pt-3">
           <div
             class="mb-1.5 text-xs font-bold uppercase tracking-wide opacity-60"
           >
-            Feedback
+            Feedback by ${ownerLogin}
           </div>
           <p
             class="whitespace-pre-wrap break-words rounded-xl border border-base-300 bg-base-100 p-3 text-left text-sm leading-relaxed"
@@ -321,21 +397,16 @@ function attemptBody(attempt: ProjectAttempt, ownerLogin: string) {
 
 function attemptSummary(attempt: ProjectAttempt) {
   const first = attempt.scaleTeams[0];
-  const flag = first?.flag;
-  const label = flag?.name ?? first?.grade ?? null;
-  const tone = flag
-    ? flag.positive
-      ? "badge-success"
-      : "badge-error"
-    : "badge-ghost";
+  const flag = first?.flag ?? null;
+  const grade = first ? gradeBadge(first, "sm") : "";
   return html`
     <span class="flex min-w-0 flex-wrap items-center gap-2">
       <span class="font-semibold">Attempt ${attempt.attempt}</span>
-      ${label
-        ? html`<span class="badge badge-sm ${tone}">${label}</span>`
-        : !attempt.scaleTeams.length
-          ? html`<span class="badge badge-sm badge-ghost">Pending</span>`
-          : ""}
+      ${first
+        ? html`<span class="inline-flex items-center gap-1.5"
+            >${flagIconBadge(flag, 16)}${grade}</span
+          >`
+        : html`<span class="badge badge-sm badge-ghost">Pending</span>`}
       ${first?.beginAt
         ? html`<span class="text-xs opacity-60"
             >${dateTime(first.beginAt)}</span
@@ -352,9 +423,8 @@ function projectPage() {
 
   return html`
     <div class="ft-project-page flex flex-col gap-4">
-      <div class="card bg-base-100 shadow-xl">
-        <div class="card-body ft-card-tight">
-          <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2 min-w-0 px-1">
+
             <button
               type="button"
               class="btn btn-ghost btn-sm btn-circle shrink-0"
@@ -391,8 +461,6 @@ function projectPage() {
               ${icon(ARROW_SHARE_SVG, 16)}
               <span class="hidden sm:inline">Intra</span>
             </a>
-          </div>
-        </div>
       </div>
 
       ${s.loading && !s.data
