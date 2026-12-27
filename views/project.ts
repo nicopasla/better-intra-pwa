@@ -190,7 +190,7 @@ function memberCard(person: ScaleTeamPerson) {
   </a>`;
 }
 
-function scaleTeamBlock(team: ProjectScaleTeam) {
+function scaleTeamBlock(team: ProjectScaleTeam, ownerLogin: string) {
   const statusLabel =
     team.flag?.name ??
     team.grade ??
@@ -206,12 +206,14 @@ function scaleTeamBlock(team: ProjectScaleTeam) {
       : team.correcteds.length
         ? team.correcteds
         : [];
+  const onlyOwner =
+    members.length === 1 &&
+    members[0].login.toLowerCase() === ownerLogin.toLowerCase();
+  const showTeam = !onlyOwner && (members.length > 0 || team.correctedsHidden);
   const corrector = team.corrector;
   const correctorName = corrector?.login;
   const titleBits: string[] = [];
   if (team.beginAt) titleBits.push(dateTime(team.beginAt));
-  if (team.durationMinutes != null)
-    titleBits.push(`${team.durationMinutes} min`);
 
   return html`<div
     class="overflow-hidden rounded-box border border-base-300 bg-base-200/50"
@@ -228,7 +230,6 @@ function scaleTeamBlock(team: ProjectScaleTeam) {
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="truncate text-sm">
-              <span class="opacity-60">Evaluated by </span>
               ${correctorName
                 ? html`<a
                     href="#/u/${encodeURIComponent(correctorName)}"
@@ -242,11 +243,6 @@ function scaleTeamBlock(team: ProjectScaleTeam) {
             </div>
             <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs opacity-60">
               ${titleBits.map((bit) => html`<span>${bit}</span>`)}
-              ${team.scale?.name
-                ? html`<span class="badge badge-ghost badge-sm"
-                    >${team.scale.name}</span
-                  >`
-                : ""}
             </div>
           </div>
           <div class="flex shrink-0 flex-col items-end gap-1">
@@ -264,7 +260,7 @@ function scaleTeamBlock(team: ProjectScaleTeam) {
       </div>
     </div>
 
-    ${members.length || team.correctedsHidden
+    ${showTeam
       ? html`<div class="border-t border-base-300 px-3 py-3">
           <div class="mb-2 flex items-center gap-2">
             <span
@@ -312,14 +308,14 @@ function scaleTeamBlock(team: ProjectScaleTeam) {
   </div>`;
 }
 
-function attemptBody(attempt: ProjectAttempt) {
+function attemptBody(attempt: ProjectAttempt, ownerLogin: string) {
   if (!attempt.scaleTeams.length) {
     return html`<p class="text-sm opacity-60">
       No scale team for this attempt yet.
     </p>`;
   }
   return html`<div class="flex flex-col gap-3">
-    ${attempt.scaleTeams.map(scaleTeamBlock)}
+    ${attempt.scaleTeams.map((team) => scaleTeamBlock(team, ownerLogin))}
   </div>`;
 }
 
@@ -452,7 +448,7 @@ function projectPage() {
                     </button>
                     ${open
                       ? html`<div class="border-t border-base-300 px-4 py-3">
-                          ${attemptBody(attempt)}
+                          ${attemptBody(attempt, s.login)}
                         </div>`
                       : ""}
                   </div>`;
