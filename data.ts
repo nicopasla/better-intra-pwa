@@ -256,25 +256,6 @@ export interface UserVisuals {
 }
 
 /** The owner's LOGTIME_* preferences, so their calendar renders as they see it. */
-export interface LogtimeSettings {
-  goalHours: number;
-  showAverage: boolean;
-  showGoal: boolean;
-  showTacos: boolean;
-  showTotalTacos: boolean;
-  showStreak: boolean;
-  emoji: string;
-  divisor: number;
-  rate: number;
-  maxEarnings: number;
-  showDaysMode: "date" | "days" | "both";
-  calendarColor: string;
-  labelsColor: string;
-  rainbowPalette: string;
-  calendarView: "normal" | "compact" | "heatmap" | "carousel";
-  fontScale: number;
-  disableAnimations: boolean;
-}
 
 export interface UserRecentProject extends MeProject {
   finalMark: number | null;
@@ -319,7 +300,6 @@ export interface UserProfile {
   blackholedAt: string | null;
   projects: UserProjects;
   visuals: UserVisuals;
-  logtime: LogtimeSettings;
   customBadges?: CustomBadge[];
 }
 
@@ -328,28 +308,6 @@ export const userProfile = (login: string) =>
     ? Promise.resolve(mock.userProfile(login))
     : json<UserProfile>(
         `/api/v1/private/profile?target=${encodeURIComponent(login)}`,
-      );
-
-export interface LogtimeHistory {
-  days: Record<string, number>;
-  /** Older months are still available: another call continues the sync. */
-  partial?: boolean;
-  /** When the worker last wrote this history (ms since epoch). */
-  updatedAt?: number | null;
-  /** The refresh failed: `days` is the last stored snapshot, not fresh data. */
-  stale?: boolean;
-}
-
-/**
- * Logtime (seconds per UTC day) collected by the worker from 42 locations.
- * `back=1` loads the most recent days first, so the calendar shows current
- * months immediately; older months stream in on demand.
- */
-export const logtimeHistory = (login: string): Promise<LogtimeHistory> =>
-  mockMode
-    ? Promise.resolve({ days: mock.logtime(login).days })
-    : json<LogtimeHistory>(
-        `/api/v1/private/logtime/history?user=${encodeURIComponent(login)}&back=1`,
       );
 
 export interface LogtimeWeek {

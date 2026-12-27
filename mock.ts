@@ -143,25 +143,6 @@ function mockProfile(login: string): UserProfile {
       backgroundMode: "fill",
       backgroundColor: null,
     },
-    logtime: {
-      goalHours: 140,
-      showAverage: true,
-      showGoal: true,
-      showTacos: true,
-      showTotalTacos: false,
-      showStreak: true,
-      emoji: "🌮",
-      divisor: 8.7,
-      rate: 2,
-      maxEarnings: 500,
-      showDaysMode: "date",
-      calendarColor: "#00BCBA",
-      labelsColor: "#26a641",
-      rainbowPalette: "rainbow",
-      calendarView: "normal",
-      fontScale: 100,
-      disableAnimations: false,
-    },
     customBadges:
       isSelf || l === "bdurand"
         ? [

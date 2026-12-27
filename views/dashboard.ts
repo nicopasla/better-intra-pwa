@@ -5,14 +5,12 @@ import {
   upcomingEvals,
   events,
   getBlob,
-  logtimeHistory,
   logtimeWeek,
   userProfile,
   Me,
   UpcomingEval,
   UpcomingResponse,
   CalendarEvent,
-  type LogtimeSettings,
   type UserProfile,
 } from "../data.ts";
 import { refresh } from "../refresh.ts";
@@ -29,10 +27,8 @@ import {
 } from "../push.ts";
 import { clearAppBadge, setAppBadge } from "../lib/badge.ts";
 import { dashboardSkeleton, heroSkeleton } from "../lib/skeletons.ts";
-import { dateTimeShort, evalCountdown, relativeTime } from "../lib/format.ts";
-import { activeLabelBadge, logtimeSection } from "./logtime-feature/index.ts";
+import { dateTimeShort, evalCountdown } from "../lib/format.ts";
 import { contrastText } from "./logtime-feature/color.ts";
-import { logtimeSettingsFromBlob } from "./logtime-feature/config.ts";
 import { weekCard as weekCardView, weekKey } from "./week-card.ts";
 import { getDoneEvals, markEvalDone, mergeEvals } from "../lib/evals.ts";
 import { openEvalDialog } from "./eval-dialog.ts";
@@ -77,14 +73,12 @@ import CALENDAR_CLOCK_SVG from "../assets/calendar-clock.svg?raw";
 import MAP_PIN_SVG from "../assets/map-pin.svg?raw";
 import CHECK_SVG from "../assets/check.svg?raw";
 import INFO_SVG from "../assets/info.svg?raw";
-import CHEVRON_DOWN_SVG from "../assets/chevron-down.svg?raw";
 import GRIP_SVG from "../assets/grip.svg?raw";
 import EYE_SVG from "../assets/eye.svg?raw";
 import EYE_SLASH_SVG from "../assets/eye-slash.svg?raw";
 import PALETTE_SVG from "../assets/palette.svg?raw";
 
 const CARD_LABELS: Record<string, string> = {
-  logtime: "Logtime",
   week: "This week",
   upcoming: "Evaluations",
   projects: "Projects",
@@ -96,7 +90,6 @@ const CARD_BUILDERS: Record<
   string,
   (options?: { preview?: boolean }) => unknown
 > = {
-  logtime: logtimeCard,
   week: weekCard,
   upcoming: upcomingCard,
   projects: projectsCard,
@@ -128,20 +121,6 @@ onAccentChange((accent) => {
 let myProfile: UserProfile | null = null;
 let showOriginalAvatar = false;
 let avatarFailed = false;
-
-let logtimeOpen = false;
-let logtimeDays: Record<string, number> | null = null;
-let logtimeSettings: LogtimeSettings | null = null;
-let logtimePartial = false;
-let logtimeLoading = false;
-let logtimeError = "";
-let logtimeScrollKey: string | null = null;
-/** When the logtime shown was last synced by the worker. */
-let logtimeFetchedAt: number | null = null;
-/** The last refresh failed; `logtimeDays` is the stored snapshot. */
-let logtimeStale = false;
-/** Re-read the logtime when the card is reopened after this long. */
-const LOGTIME_REFRESH_MS = 60_000;
 
 const svg18 = (raw: string) =>
   unsafeHTML(raw.replace("<svg", '<svg width="18" height="18"'));
@@ -186,7 +165,6 @@ export function dashboardView(): unknown {
                 (editing ||
                   (transitOnlineAt42() && navigator.onLine && !stale))),
           )
-          .filter((item) => editing || item.id !== "logtime")
           .filter((item) => editing || !item.hidden)
           .map((item) =>
             editing
@@ -411,13 +389,11 @@ function withMockData<T>(id: string, render: () => T): T {
 
 function editBlock(id: string, hidden: boolean) {
   const label = CARD_LABELS[id] ?? id;
-  const unavailable = id === "logtime";
-  const body = unavailable ? "" : CARD_BUILDERS[id]({ preview: true });
+  const body = CARD_BUILDERS[id]({ preview: true });
   // Empty cards preview themselves; every body is inert while editing so the
   // card controls (expand, dismiss, links…) can't fire mid-layout.
-  const content = unavailable
-    ? unavailableCard()
-    : body === "" ? withMockData(id, () => CARD_BUILDERS[id]()) : body;
+  const content =
+    body === "" ? withMockData(id, () => CARD_BUILDERS[id]()) : body;
   return html`
     <div data-card-id="${id}">
       <div
@@ -431,18 +407,16 @@ function editBlock(id: string, hidden: boolean) {
             : "opacity-60"}"
           >${label}</span
         >
-        ${unavailable
-          ? ""
-          : html`<button
-              type="button"
-              class="btn btn-ghost btn-xs ${hidden
-                ? "text-success"
-                : "text-error"}"
-              aria-label="${hidden ? "Show" : "Hide"} ${label}"
-              @click=${() => toggleCard(id)}
-            >
-              ${svg18(hidden ? EYE_SVG : EYE_SLASH_SVG)}
-            </button>`}
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs ${hidden
+            ? "text-success"
+            : "text-error"}"
+          aria-label="${hidden ? "Show" : "Hide"} ${label}"
+          @click=${() => toggleCard(id)}
+        >
+          ${svg18(hidden ? EYE_SVG : EYE_SLASH_SVG)}
+        </button>
       </div>
       ${id === "week"
         ? html`<label
@@ -481,16 +455,6 @@ function editBlock(id: string, hidden: boolean) {
       </div>
     </div>
   `;
-}
-
-/** Greyed stand-in for a card that is temporarily disabled. */
-function unavailableCard() {
-  return html`<div class="card bg-base-100 shadow-xl mb-4 opacity-40 grayscale">
-    <div class="card-body ft-card-tight py-4 items-center text-center gap-1">
-      <span class="text-sm font-semibold">Logtime</span>
-      <span class="text-xs opacity-70">Temporarily unavailable</span>
-    </div>
-  </div>`;
 }
 
 function staleBanner() {
@@ -694,144 +658,8 @@ function projectStat(label: string, value: number) {
 }
 
 // ---------------------------------------------------------------------------
-// Logtime (collapsed by default; the same calendar as the user profile)
+// This week (logtime heat card)
 // ---------------------------------------------------------------------------
-
-function logtimeCard() {
-  return html`<div class="card bg-base-100 shadow-xl mb-4">
-    <div class="card-body ft-card-tight py-3 gap-1">
-      <div
-        class="flex items-center gap-2 w-full text-left cursor-pointer select-none"
-        role="button"
-        tabindex="0"
-        aria-expanded="${logtimeOpen ? "true" : "false"}"
-        @click=${toggleLogtime}
-        @keydown=${(e: KeyboardEvent) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            toggleLogtime();
-          }
-        }}
-      >
-        <h2 class="text-base font-semibold m-0 ft-accent-text">Logtime</h2>
-        <span class="ml-auto flex items-center gap-2">
-          ${activeLabelBadge(
-            logtimeDays,
-            logtimeSettings,
-            Boolean(meData?.location),
-            meData?.location,
-          )}
-          <span
-            class="size-5 flex items-center justify-center opacity-60 ft-accent-text transition-transform ${logtimeOpen
-              ? "rotate-180"
-              : ""}"
-            >${svg18(CHEVRON_DOWN_SVG)}</span
-          >
-        </span>
-      </div>
-      ${logtimeOpen ? html`<div class="mt-2">${logtimeContent()}</div>` : ""}
-    </div>
-  </div>`;
-}
-
-function toggleLogtime(): void {
-  logtimeOpen = !logtimeOpen;
-  const outOfDate =
-    logtimeFetchedAt === null ||
-    Date.now() - logtimeFetchedAt > LOGTIME_REFRESH_MS;
-  if (logtimeOpen && !logtimeLoading && !logtimeError && outOfDate) {
-    void loadLogtime();
-  }
-  refresh();
-}
-
-function logtimeContent() {
-  if (logtimeError) {
-    return html`<div class="flex flex-col items-center gap-3 py-2">
-      <p class="text-sm opacity-70">Couldn't load your logtime.</p>
-      <p class="text-xs text-error">${logtimeError}</p>
-      <button
-        class="btn btn-sm btn-outline"
-        @click=${() => {
-          logtimeError = "";
-          void loadLogtime();
-        }}
-      >
-        Retry
-      </button>
-    </div>`;
-  }
-  if (!logtimeDays) {
-    return html`<div class="flex flex-col items-center gap-2 py-6">
-      <span class="loading loading-spinner loading-md"></span>
-      <p class="text-xs opacity-60 text-center">
-        Fetching your locations… the first load can take a few seconds.
-      </p>
-    </div>`;
-  }
-  return html`${logtimeFreshness()}
-  ${logtimeSection({
-    days: logtimeDays,
-    settings: logtimeSettings,
-    partial: logtimePartial,
-    syncing: logtimeLoading,
-    showHeader: false,
-    onSyncMore: () => void loadLogtime(),
-    onSliderRendered: scrollLogtimeToLatest,
-  })}`;
-}
-
-/** "Updated 2 minutes ago", or a warning when the last refresh failed. */
-function logtimeFreshness() {
-  if (logtimeStale && logtimeFetchedAt !== null) {
-    return html`<p class="text-xs text-warning mb-1">
-      Couldn't refresh · showing data from ${relativeTime(logtimeFetchedAt)}
-    </p>`;
-  }
-  if (logtimeFetchedAt !== null) {
-    return html`<p class="text-xs opacity-60 mb-1">
-      Updated ${relativeTime(logtimeFetchedAt)}
-    </p>`;
-  }
-  return "";
-}
-
-async function loadLogtime(): Promise<void> {
-  if (logtimeLoading) return;
-  const session = getSession();
-  if (!session) return;
-  logtimeLoading = true;
-  logtimeError = "";
-  logtimeStale = false;
-  refresh();
-  try {
-    const { days, partial, updatedAt, stale } = await logtimeHistory(
-      session.login,
-    );
-    logtimeDays = { ...(logtimeDays ?? {}), ...(days ?? {}) };
-    logtimePartial = Boolean(partial);
-    logtimeFetchedAt = updatedAt ?? Date.now();
-    logtimeStale = Boolean(stale);
-  } catch (e) {
-    // Keep showing what we already have; only replace the card with an error
-    // when there is nothing to display.
-    if (logtimeDays) logtimeStale = true;
-    else logtimeError = friendlyError(e);
-  } finally {
-    logtimeLoading = false;
-    refresh();
-  }
-}
-
-function scrollLogtimeToLatest(el: HTMLElement): void {
-  const key = `${Object.keys(logtimeDays ?? {}).length}:${logtimePartial}`;
-  if (logtimeScrollKey === key) return;
-  logtimeScrollKey = key;
-  requestAnimationFrame(() => {
-    el.scrollLeft = el.scrollWidth;
-  });
-}
 
 let weekStartDate = "";
 let weekDays: Record<string, number> | null = null;
@@ -1467,7 +1295,6 @@ export function loadDashboard(silent = false): void {
     if (bl.status === "fulfilled") {
       profileAccent = accentFromSettings(bl.value.settings ?? {});
       applyAccent(profileAccent);
-      logtimeSettings = logtimeSettingsFromBlob(bl.value.settings);
     }
     if (pr.status === "fulfilled" && pr.value) myProfile = pr.value;
     let failure: unknown = null;

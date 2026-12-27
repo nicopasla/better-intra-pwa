@@ -1,7 +1,6 @@
 /** Local (per-device) home dashboard preferences. */
 
 export type HomeCardId =
-  | "logtime"
   | "week"
   | "upcoming"
   | "projects"
@@ -31,7 +30,6 @@ const LAYOUT_KEY = "ft_home_layout";
 
 export const HOME_CARDS: HomeCardId[] = [
   "week",
-  "logtime",
   "upcoming",
   "projects",
   "events",

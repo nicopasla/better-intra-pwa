@@ -1,7 +1,6 @@
 import { html } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import {
-  logtimeHistory,
   logtimeWeek,
   profileStatsFor,
   userProfile,
@@ -14,8 +13,7 @@ import { refresh } from "../refresh.ts";
 import { getSession } from "../api.ts";
 import { userLoginFromHash } from "../shell.ts";
 import { isRetryableError, friendlyError, Retrier } from "../lib/retry.ts";
-import { dateTime, relativeTime } from "../lib/format.ts";
-import { activeLabelBadge, logtimeSection } from "./logtime-feature/index.ts";
+import { dateTime } from "../lib/format.ts";
 import {
   addFriend,
   clearFriendsCache,
@@ -24,30 +22,15 @@ import {
 } from "./friends-feature/friends.ts";
 import { accentFor, profileHero } from "./profile-hero.ts";
 import { weekCard as weekCardView, weekKey } from "./week-card.ts";
-import CHEVRON_DOWN_SVG from "../assets/chevron-down.svg?raw";
 
 const CACHE_TTL = 5 * 60_000;
-/** Re-read the logtime when the card is reopened after this long. */
-const LOGTIME_REFRESH_MS = 60_000;
-
 interface ProfileState {
   login: string;
   profile: UserProfile | null;
   stats: ProfileStats | null;
-  days: Record<string, number> | null;
   loading: boolean;
   error: string;
   stale: boolean;
-  logtimeLoading: boolean;
-  logtimeError: string;
-  logtimePartial: boolean;
-  logtimeOpen: boolean;
-  /** When the logtime shown was last synced by the worker. */
-  logtimeFetchedAt: number | null;
-  /** The last refresh failed; `days` is the stored snapshot. */
-  logtimeStale: boolean;
-  /** Signature of the last layout we jumped to the most recent month for. */
-  logtimeScrollKey: string | null;
   showOriginalAvatar: boolean;
   avatarFailed: boolean;
   friend: boolean | null;
@@ -115,17 +98,9 @@ export function userProfileView(login: string): unknown {
       login: target,
       profile: hit?.profile ?? null,
       stats: hit?.stats ?? null,
-      days: null,
       loading: !hit,
       error: "",
       stale: false,
-      logtimeLoading: false,
-      logtimeError: "",
-      logtimePartial: false,
-      logtimeOpen: false,
-      logtimeFetchedAt: null,
-      logtimeStale: false,
-      logtimeScrollKey: null,
       showOriginalAvatar: false,
       avatarFailed: false,
       friend: null,
@@ -347,155 +322,6 @@ function card(content: unknown, title?: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Logtime (ported from the extension's profile feature)
-// ---------------------------------------------------------------------------
-
-async function loadLogtime(): Promise<void> {
-  const s = state;
-  if (!s || s.logtimeLoading) return;
-  const target = s.login;
-  s.logtimeLoading = true;
-  s.logtimeError = "";
-  s.logtimeStale = false;
-  refresh();
-  try {
-    const { days, partial, updatedAt, stale } = await logtimeHistory(target);
-    if (!state || state.login !== target) return;
-    state.days = { ...(state.days ?? {}), ...(days ?? {}) };
-    state.logtimePartial = Boolean(partial);
-    state.logtimeFetchedAt = updatedAt ?? Date.now();
-    state.logtimeStale = Boolean(stale);
-  } catch (e) {
-    if (!state || state.login !== target) return;
-    // Keep showing what we already have; only replace the card with an error
-    // when there is nothing to display.
-    if (state.days) state.logtimeStale = true;
-    else state.logtimeError = friendlyError(e);
-  } finally {
-    if (state && state.login === target) {
-      state.logtimeLoading = false;
-      refresh();
-    }
-  }
-}
-
-function toggleLogtime(): void {
-  const s = state;
-  if (!s) return;
-  s.logtimeOpen = !s.logtimeOpen;
-  const outOfDate =
-    s.logtimeFetchedAt === null ||
-    Date.now() - s.logtimeFetchedAt > LOGTIME_REFRESH_MS;
-  if (s.logtimeOpen && !s.logtimeLoading && !s.logtimeError && outOfDate) {
-    void loadLogtime();
-  }
-  refresh();
-}
-
-function logtimeCard(p: UserProfile) {
-  const s = state!;
-  return html`<div class="card bg-base-100 shadow-xl mb-4">
-    <div class="card-body ft-card-tight py-3 gap-1">
-      <div
-        class="flex items-center gap-2 w-full text-left cursor-pointer select-none"
-        role="button"
-        tabindex="0"
-        aria-expanded="${s.logtimeOpen ? "true" : "false"}"
-        @click=${toggleLogtime}
-        @keydown=${(e: KeyboardEvent) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            toggleLogtime();
-          }
-        }}
-      >
-        <h2 class="text-base font-semibold m-0">Logtime</h2>
-        <span class="ml-auto flex items-center gap-2">
-          ${activeLabelBadge(
-            s.days,
-            p.logtime,
-            Boolean(p.location),
-            p.location,
-          )}
-          <span
-            class="size-5 flex items-center justify-center opacity-60 transition-transform ${s.logtimeOpen
-              ? "rotate-180"
-              : ""}"
-            >${svg18(CHEVRON_DOWN_SVG)}</span
-          >
-        </span>
-      </div>
-      ${s.logtimeOpen ? html`<div class="mt-2">${logtimeContent(p)}</div>` : ""}
-    </div>
-  </div>`;
-}
-
-function logtimeContent(p: UserProfile) {
-  const s = state!;
-  if (s.logtimeError) {
-    return html`<div class="flex flex-col items-center gap-3 py-2">
-      <p class="text-sm opacity-70">Couldn't load the logtime.</p>
-      <p class="text-xs text-error">${s.logtimeError}</p>
-      <button
-        class="btn btn-sm btn-outline"
-        @click=${() => {
-          if (state) state.logtimeError = "";
-          void loadLogtime();
-        }}
-      >
-        Retry
-      </button>
-    </div>`;
-  }
-  if (!s.days) {
-    return html`<div class="flex flex-col items-center gap-2 py-6">
-      <span class="loading loading-spinner loading-md"></span>
-      <p class="text-xs opacity-60 text-center">
-        Fetching locations… the first load of a profile can take a few seconds.
-      </p>
-    </div>`;
-  }
-  return html`${logtimeFreshness(s.logtimeFetchedAt, s.logtimeStale)}
-  ${logtimeSection({
-    days: s.days,
-    settings: p.logtime,
-    partial: s.logtimePartial,
-    syncing: s.logtimeLoading,
-    showHeader: false,
-    onSyncMore: () => void loadLogtime(),
-    onSliderRendered: scrollLogtimeToLatest,
-  })}`;
-}
-
-/** "Updated 2 minutes ago", or a warning when the last refresh failed. */
-function logtimeFreshness(fetchedAt: number | null, stale: boolean) {
-  if (stale && fetchedAt !== null) {
-    return html`<p class="text-xs text-warning mb-1">
-      Couldn't refresh · showing data from ${relativeTime(fetchedAt)}
-    </p>`;
-  }
-  if (fetchedAt !== null) {
-    return html`<p class="text-xs opacity-60 mb-1">
-      Updated ${relativeTime(fetchedAt)}
-    </p>`;
-  }
-  return "";
-}
-
-/** Jumps the calendar to the current month whenever its layout changes. */
-function scrollLogtimeToLatest(el: HTMLElement): void {
-  const s = state;
-  if (!s) return;
-  const key = `${s.login}:${Object.keys(s.days ?? {}).length}:${s.logtimePartial}`;
-  if (s.logtimeScrollKey === key) return;
-  s.logtimeScrollKey = key;
-  requestAnimationFrame(() => {
-    el.scrollLeft = el.scrollWidth;
-  });
-}
-
-// ---------------------------------------------------------------------------
 // Projects
 // ---------------------------------------------------------------------------
 
@@ -704,7 +530,3 @@ function evaluationsSection(stats: ProfileStats | null) {
 // ---------------------------------------------------------------------------
 // Icons
 // ---------------------------------------------------------------------------
-
-function svg18(raw: string) {
-  return unsafeHTML(raw.replace("<svg", '<svg width="18" height="18"'));
-}
