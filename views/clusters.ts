@@ -196,7 +196,7 @@ export function clustersView(): unknown {
   mapExpanded = false;
   listExpanded = false;
   return html`
-    <div class="card overflow-hidden bg-base-100 shadow-xl mb-4">
+    <div class="card overflow-hidden bg-base-100 shadow-xl">
       ${activeList()}
     </div>
   `;
@@ -640,8 +640,8 @@ function mapView(map: ClusterMapDef): unknown {
         class="${listExpanded
           ? "hidden"
           : mapExpanded
-            ? "absolute inset-x-4 inset-y-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg ft-card-frame"
-            : "relative flex-70 min-h-0 flex flex-col rounded-xl bg-base-100 p-2 shadow-lg ft-card-frame"}"
+            ? "absolute inset-x-4 inset-y-0 flex flex-col rounded-box bg-base-100 p-2 shadow-lg ft-card-frame"
+            : "relative flex-70 min-h-0 flex flex-col rounded-box bg-base-100 p-2 shadow-lg ft-card-frame"}"
         data-no-swipe
       >
         <button
