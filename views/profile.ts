@@ -345,7 +345,7 @@ function projectsTab(m: Me, showStale = false) {
                 Completed (${p.recent.length})
               </h2>
               <ul
-                class="ft-panel-scroll flex min-h-0 flex-1 flex-col divide-y divide-base-300"
+                class="ft-completed-scroll ft-panel-scroll flex min-h-0 flex-1 flex-col divide-y divide-base-300"
                 @scroll=${(e: Event) => {
                   const el = e.currentTarget as HTMLElement;
                   el.closest(".ft-projects-panel")?.classList.toggle(
@@ -457,7 +457,9 @@ function achievementsTab(m: Me, showStale = false) {
           <h2 class="card-title text-base">${title}</h2>
           ${m.achievements.length === 0
             ? html`<p class="text-sm opacity-60">No achievements yet.</p>`
-            : html`<ul class="list ft-panel-scroll min-h-0">
+            : html`<ul
+                class="list ft-achievements-scroll ft-panel-scroll min-h-0"
+              >
                 ${m.achievements.map((a) => {
                   // Only the signed proxy can serve these cross-origin; the
                   // raw CDN path always 403s in the PWA.

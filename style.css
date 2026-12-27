@@ -1279,6 +1279,20 @@ html.ft-editing body {
   opacity: 0;
 }
 
+/* Push the Completed list scrollbar to the card edge so it stays clear of the
+   grade badges, without moving the list content. */
+.ft-panel-scroll.ft-completed-scroll,
+.ft-panel-scroll.ft-achievements-scroll {
+  margin-right: calc(-1 * var(--card-p, 0.75rem));
+  padding-right: calc(0.375rem + var(--card-p, 0.75rem));
+}
+
+/* Align achievement rows with the card title and the other card lists. */
+.ft-achievements-scroll .list-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* Fixed-content panels (profile projects/achievements, active clusters list):
    they sit above the tab bar and grow with their content, only scrolling inside
    once the available viewport height is reached. */
