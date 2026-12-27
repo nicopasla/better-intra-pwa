@@ -398,8 +398,16 @@ function attemptBody(attempt: ProjectAttempt, ownerLogin: string) {
       No scale team for this attempt yet.
     </p>`;
   }
-  return html`<div class="flex flex-col gap-3">
-    ${attempt.scaleTeams.map((team) => scaleTeamBlock(team, ownerLogin))}
+  return html`<div class="flex flex-col">
+    ${attempt.scaleTeams.map(
+      (team, index) => html`<div
+        class="${index > 0
+          ? "mt-5 border-t-2 border-base-content/20 pt-5"
+          : ""}"
+      >
+        ${scaleTeamBlock(team, ownerLogin)}
+      </div>`,
+    )}
   </div>`;
 }
 

@@ -927,30 +927,104 @@ export const mock = {
     const l = login.trim().toLowerCase();
     const target = slug.trim().toLowerCase();
     const profile = mockProfile(l);
-    const sources = [
-      ...profile.projects.recent
-        .filter((p) => p.slug?.toLowerCase() === target && p.id != null)
-        .map((p) => ({
-          id: p.id as number,
-          name: p.name,
-          occurrence: p.occurrence,
-          status: "finished" as const,
-          validated: p.validated,
-          finalMark: p.finalMark,
-          markedAt: p.markedAt,
-        })),
-      ...profile.projects.active
-        .filter((p) => p.slug?.toLowerCase() === target && p.id != null)
-        .map((p) => ({
-          id: p.id as number,
-          name: p.name,
-          occurrence: p.occurrence,
-          status: "in_progress" as const,
-          validated: null,
-          finalMark: null,
-          markedAt: null,
-        })),
-    ].sort(
+    const own =
+      l === mock.me.login
+        ? mock.me.projects
+        : { active: [], recent: [] as typeof mock.me.projects.recent };
+
+    type Source = {
+      id: number;
+      slug: string | null;
+      name: string;
+      occurrence: number;
+      status: "finished" | "in_progress";
+      validated: boolean | null;
+      finalMark: number | null;
+      markedAt: string | null;
+    };
+
+    const profileSources: Source[] = [
+      ...profile.projects.recent.map((p) => ({
+        id: p.id as number,
+        slug: p.slug,
+        name: p.name,
+        occurrence: p.occurrence,
+        status: "finished" as const,
+        validated: p.validated,
+        finalMark: p.finalMark,
+        markedAt: p.markedAt,
+      })),
+      ...profile.projects.active.map((p) => ({
+        id: p.id as number,
+        slug: p.slug,
+        name: p.name,
+        occurrence: p.occurrence,
+        status: "in_progress" as const,
+        validated: null,
+        finalMark: null,
+        markedAt: null,
+      })),
+    ];
+    const ownSources: Source[] = [
+      ...own.recent.map((p) => ({
+        id: p.id as number,
+        slug: p.slug,
+        name: p.name,
+        occurrence: p.occurrence,
+        status: "finished" as const,
+        validated: p.validated,
+        finalMark: p.finalMark,
+        markedAt: p.markedAt,
+      })),
+      ...own.active.map((p) => ({
+        id: p.id as number,
+        slug: p.slug,
+        name: p.name,
+        occurrence: p.occurrence,
+        status: "in_progress" as const,
+        validated: null,
+        finalMark: null,
+        markedAt: null,
+      })),
+    ];
+    const raw = (l === mock.me.login ? ownSources : profileSources).filter(
+      (p) => p.slug?.toLowerCase() === target && Number.isFinite(p.id),
+    );
+
+    const byId = new Map<number, Source>();
+    for (const item of raw) if (!byId.has(item.id)) byId.set(item.id, item);
+
+    const extraAttempts: Record<string, Source[]> = {
+      "42next-born2beroot": [
+        {
+          id: 9001,
+          slug: target,
+          name: "Born2beroot",
+          occurrence: 1,
+          status: "finished",
+          validated: false,
+          finalMark: 25,
+          markedAt: new Date(now - 27 * 86400000).toISOString(),
+        },
+      ],
+      minishell: [
+        {
+          id: 9002,
+          slug: target,
+          name: "Minishell",
+          occurrence: 0,
+          status: "finished",
+          validated: false,
+          finalMark: 42,
+          markedAt: new Date(now - 29 * 86400000).toISOString(),
+        },
+      ],
+    };
+    for (const extra of extraAttempts[target] ?? []) {
+      if (!byId.has(extra.id)) byId.set(extra.id, extra);
+    }
+
+    const sources = [...byId.values()].sort(
       (a, b) =>
         a.occurrence - b.occurrence ||
         Date.parse(a.markedAt ?? "0") - Date.parse(b.markedAt ?? "0"),
@@ -958,54 +1032,104 @@ export const mock = {
 
     const person = (personLogin: string, displayName?: string) => ({
       login: personLogin,
-      displayName: displayName ?? personLogin,
-      avatarUrl: profile.avatar,
+      displayName:
+        displayName ??
+        MOCK_NAMES[personLogin] ??
+        personLogin.charAt(0).toUpperCase() + personLogin.slice(1),
+      avatarUrl: catImage(mockHash(personLogin)),
     });
 
+    const failFlags = [
+      { id: 2, name: "Empty work", positive: false },
+      { id: 3, name: "Incomplete work", positive: false },
+      { id: 5, name: "Invalid compilation", positive: false },
+      { id: 6, name: "Norme", positive: false },
+      { id: 7, name: "Cheat", positive: false },
+      { id: 8, name: "Crash", positive: false },
+      { id: 11, name: "Concerning situation", positive: false },
+      { id: 12, name: "Leaks", positive: false },
+      { id: 13, name: "Forbidden function", positive: false },
+      { id: 14, name: "Can't support / explain code", positive: false },
+    ];
+
+    const flagFor = (source: Source) => {
+      if (source.validated) {
+        return source.finalMark != null && source.finalMark >= 125
+          ? { id: 9, name: "Outstanding project", positive: true }
+          : { id: 1, name: "Ok", positive: true };
+      }
+      // Check-flag with 0%: the flag stays positive, the grade must stay red.
+      if (target === "fly-in" && source.finalMark === 0) {
+        return { id: 1, name: "Ok", positive: true };
+      }
+      return failFlags[Math.abs(source.id) % failFlags.length];
+    };
+
+    const correctors = ["amelie", "jdoe", "marvin", "bdurand"];
+    const buildEvaluation = (
+      source: Source,
+      index: number,
+      variant: number,
+    ): ProjectScaleTeam => {
+      const flag = flagFor(source);
+      const correctorLogin =
+        correctors[(index + variant) % correctors.length] === l
+          ? correctors[(index + variant + 1) % correctors.length]
+          : correctors[(index + variant) % correctors.length];
+      const beginBase = source.markedAt
+        ? Date.parse(source.markedAt)
+        : now;
+      const beginAt = new Date(
+        beginBase - (variant + 1) * 3_600_000,
+      ).toISOString();
+      const mark = source.finalMark;
+      return {
+        id: 9000 + source.id * 10 + variant,
+        beginAt,
+        endAt: new Date(Date.parse(beginAt) + 900_000).toISOString(),
+        durationMinutes: 15,
+        grade: mark != null && mark >= 75 ? "ok" : "fail",
+        finalMark: mark,
+        flag,
+        scale: { id: 2, name: "Standard", kind: "standard" },
+        comment:
+          variant === 0
+            ? mark != null && mark >= 75
+              ? "Good work, everything required is present."
+              : "Some requirements are missing."
+            : "Second evaluation: clean implementation and clear explanations.",
+        feedback:
+          variant === 0
+            ? "Evaluator feedback from the defence."
+            : "I learned a lot while debugging this project.",
+        corrector: person(correctorLogin),
+        correctorHidden: false,
+        correcteds: [person(l, profile.displayName)],
+        correctedsHidden: false,
+        team: {
+          id: 500 + source.id,
+          name: `team-${l}`,
+          projectId: 1000 + mockHash(target),
+          users: [person(l, profile.displayName)],
+        },
+      };
+    };
+
     const attempts = sources.map((source, index) => {
-      const team: ProjectScaleTeam[] =
+      const extraEvaluation =
+        source.status === "finished" &&
+        source.validated &&
+        (target === "42next-born2beroot" || target === "minishell");
+      const scaleTeams =
         source.status === "finished"
-          ? [
-              {
-                id: 9000 + source.id,
-                beginAt: source.markedAt
-                  ? new Date(Date.parse(source.markedAt) - 3_600_000).toISOString()
-                  : null,
-                endAt: source.markedAt
-                  ? new Date(
-                      Date.parse(source.markedAt) - 3_600_000 + 900_000,
-                    ).toISOString()
-                  : null,
-                durationMinutes: 15,
-                grade: source.validated ? "ok" : "fail",
-                finalMark: source.finalMark,
-                flag: {
-                  id: source.validated ? 1 : 3,
-                  name: source.validated ? "Ok" : "Incomplete work",
-                  positive: Boolean(source.validated),
-                },
-                scale: { id: 2, name: "Standard", kind: "standard" },
-                comment: source.validated
-                  ? "Good work, everything required is present."
-                  : "Some requirements are missing.",
-                feedback: "Evaluator feedback from the defence.",
-                corrector: person(l === "amelie" ? "jdoe" : "amelie", "Amélie Martin"),
-                correctorHidden: false,
-                correcteds: [person(l, profile.displayName)],
-                correctedsHidden: false,
-                team: {
-                  id: 500 + source.id,
-                  name: `team-${l}`,
-                  projectId: 1000 + mockHash(target),
-                  users: [person(l, profile.displayName)],
-                },
-              },
-            ]
+          ? [0, ...(extraEvaluation ? [1] : [])].map((variant) =>
+              buildEvaluation(source, index, variant),
+            )
           : [];
       return {
         projectsUserId: source.id,
         attempt: index + 1,
-        scaleTeams: team,
+        scaleTeams,
       };
     });
 

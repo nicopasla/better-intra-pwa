@@ -70,13 +70,13 @@ export function fullDate(date: Date): string {
 const fmtDateTime = new Intl.DateTimeFormat(LOCALE, {
   day: "2-digit",
   month: "2-digit",
-  year: "numeric",
+  year: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
 });
 
-/** "05/01/2026, 14:05" in the device locale. */
+/** "05/01/26, 14:05" in the device locale. */
 export function dateTime(iso: string | number | Date): string {
   return fmtDateTime.format(new Date(iso));
 }
