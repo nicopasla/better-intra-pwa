@@ -273,13 +273,18 @@ function gradeBadge(
         : null;
   if (!text) return "";
   const sizeClass = size === "sm" ? "badge-sm" : "badge-lg";
-  if (!flag) {
+  if (team.finalMark == null && !flag) {
     return html`<span
       class="badge ${sizeClass} badge-ghost font-bold tabular-nums"
       >${text}</span
     >`;
   }
-  const tone = flagTone(flag);
+  const tone =
+    team.finalMark != null
+      ? team.finalMark >= 75
+        ? "success"
+        : "error"
+      : flagTone(flag);
   return html`<span
     class="badge ${sizeClass} ${tone === "success"
       ? "badge-success"
