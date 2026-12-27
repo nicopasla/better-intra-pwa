@@ -196,8 +196,12 @@ export function clustersView(): unknown {
   mapExpanded = false;
   listExpanded = false;
   return html`
-    <div class="card overflow-hidden bg-base-100 shadow-xl">
-      ${activeList()}
+    <div class="fixed left-0 right-0 z-10 px-4" style="top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);">
+      <div class="card flex h-full min-h-0 flex-col overflow-hidden bg-base-100 shadow-xl">
+        <div class="ft-panel-scroll min-h-0 flex-1">
+          ${activeList()}
+        </div>
+      </div>
     </div>
   `;
 }

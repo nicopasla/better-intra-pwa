@@ -88,12 +88,11 @@ export function profileView(): unknown {
   const m = meData;
   return html`
     <div class="profile-feature flex flex-col">
-      ${stale && subTab !== "evaluations" ? staleBanner() : ""}
       ${subTab === "evaluations"
         ? evaluationsTab()
         : subTab === "projects"
-          ? projectsTab(m)
-          : achievementsTab(m)}
+          ? projectsTab(m, stale)
+          : achievementsTab(m, stale)}
     </div>
   `;
 }
@@ -251,7 +250,7 @@ export async function loadProfile(force = false): Promise<void> {
 
 function card(content: unknown, title?: string) {
   return html`
-    <div class="card bg-base-100 shadow-xl mb-4">
+    <div class="card bg-base-100 shadow-xl">
       <div class="card-body ft-card-tight">
         ${title ? html`<h2 class="card-title text-base">${title}</h2>` : ""}
         ${content}
@@ -289,9 +288,18 @@ const outstandingBadge = (n: number) =>
       >`
     : "";
 
-function projectsTab(m: Me) {
+const FIXED_PANEL_STYLE =
+  "top: calc(env(safe-area-inset-top) + 1rem); bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);";
+
+function projectsTab(m: Me, showStale = false) {
   const p = m.projects;
   return html`
+    <div
+      class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
+      style="${FIXED_PANEL_STYLE}"
+    >
+      ${showStale ? staleBanner() : ""}
+      <div class="ft-panel-scroll flex min-h-0 flex-1 flex-col gap-3">
     ${p.active.length
       ? card(
           html`<ul class="flex flex-col divide-y divide-base-300">
@@ -361,6 +369,8 @@ function projectsTab(m: Me) {
           `Completed (${p.recent.length})`,
         )
       : ""}
+      </div>
+    </div>
   `;
 }
 
@@ -409,54 +419,64 @@ function achievementFallbackIcon() {
   >`;
 }
 
-function achievementsTab(m: Me) {
-  if (m.achievements.length === 0) {
-    return card(
-      html`<p class="text-sm opacity-60">No achievements yet.</p>`,
-      `Achievements`,
-    );
-  }
-  return card(
-    html`<ul class="list">
-      ${m.achievements.map((a) => {
-        // Only the signed proxy can serve these cross-origin; the raw CDN
-        // path always 403s in the PWA.
-        const icon = usableIcon(a.imageUrl);
-        const broken = !!icon && brokenAchievementIcons.has(icon);
-        return html`
-          <li class="list-row items-center">
-            ${icon && !broken
-              ? html`<img
-                  class="size-10 rounded-box skeleton"
-                  src="${icon}"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  referrerpolicy="no-referrer"
-                  @error=${() => {
-                    brokenAchievementIcons.add(icon);
-                    refresh();
-                  }}
-                  @load=${(e: Event) => {
-                    const img = e.currentTarget as HTMLImageElement;
-                    img.classList.remove("skeleton");
-                  }}
-                />`
-              : achievementFallbackIcon()}
-            <div class="list-col-grow min-w-0">
-              <div class="font-semibold">${a.name}</div>
-              ${a.description
-                ? html`<div class="text-xs opacity-60 line-clamp-2">
-                    ${a.description}
-                  </div>`
-                : ""}
-            </div>
-          </li>
-        `;
-      })}
-    </ul>`,
-    `Achievements (${m.achievementsCount})`,
-  );
+function achievementsTab(m: Me, showStale = false) {
+  const title = `Achievements (${m.achievementsCount})`;
+  return html`
+    <div
+      class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
+      style="${FIXED_PANEL_STYLE}"
+    >
+      ${showStale ? staleBanner() : ""}
+      <div
+        class="card flex min-h-0 flex-1 flex-col overflow-hidden bg-base-100 shadow-xl"
+      >
+        <div class="card-body ft-card-tight min-h-0 flex flex-col">
+          <h2 class="card-title text-base">${title}</h2>
+          ${m.achievements.length === 0
+            ? html`<p class="text-sm opacity-60">No achievements yet.</p>`
+            : html`<ul class="list ft-panel-scroll min-h-0 flex-1">
+                ${m.achievements.map((a) => {
+                  // Only the signed proxy can serve these cross-origin; the
+                  // raw CDN path always 403s in the PWA.
+                  const icon = usableIcon(a.imageUrl);
+                  const broken = !!icon && brokenAchievementIcons.has(icon);
+                  return html`
+                    <li class="list-row items-center">
+                      ${icon && !broken
+                        ? html`<img
+                            class="size-10 rounded-box skeleton"
+                            src="${icon}"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            referrerpolicy="no-referrer"
+                            @error=${() => {
+                              brokenAchievementIcons.add(icon);
+                              refresh();
+                            }}
+                            @load=${(e: Event) => {
+                              const img =
+                                e.currentTarget as HTMLImageElement;
+                              img.classList.remove("skeleton");
+                            }}
+                          />`
+                        : achievementFallbackIcon()}
+                      <div class="list-col-grow min-w-0">
+                        <div class="font-semibold">${a.name}</div>
+                        ${a.description
+                          ? html`<div class="text-xs opacity-60 line-clamp-2">
+                              ${a.description}
+                            </div>`
+                          : ""}
+                      </div>
+                    </li>
+                  `;
+                })}
+              </ul>`}
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 // ---------------------------------------------------------------------------
