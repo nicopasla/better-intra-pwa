@@ -263,25 +263,27 @@ function flagIconBadge(flag: ProjectScaleTeam["flag"], size = 18) {
 function gradeBadge(
   team: ProjectScaleTeam,
   size: "sm" | "lg" = "lg",
+  markOverride?: number | null,
 ) {
   const flag = team.flag;
+  const mark = markOverride === undefined ? team.finalMark : markOverride;
   const text =
-    team.finalMark != null
-      ? `${team.finalMark}%`
+    mark != null
+      ? `${mark}%`
       : team.grade
         ? team.grade
         : null;
   if (!text) return "";
   const sizeClass = size === "sm" ? "badge-sm" : "badge-lg";
-  if (team.finalMark == null && !flag) {
+  if (mark == null && !flag) {
     return html`<span
       class="badge ${sizeClass} badge-ghost font-bold tabular-nums"
       >${text}</span
     >`;
   }
   const tone =
-    team.finalMark != null
-      ? team.finalMark >= 75
+    mark != null
+      ? mark >= 75
         ? "success"
         : "error"
       : flagTone(flag);
@@ -414,7 +416,8 @@ function attemptBody(attempt: ProjectAttempt, ownerLogin: string) {
 function attemptSummary(attempt: ProjectAttempt) {
   const first = attempt.scaleTeams[0];
   const flag = first?.flag ?? null;
-  const grade = first ? gradeBadge(first, "sm") : "";
+  const mark = attempt.finalMark ?? first?.finalMark ?? null;
+  const grade = first ? gradeBadge(first, "sm", mark) : "";
   return html`
     <span class="flex min-w-0 flex-wrap items-center gap-2">
       <span class="font-semibold">Attempt ${attempt.attempt}</span>

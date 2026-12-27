@@ -335,6 +335,7 @@ export interface ProjectScaleTeam {
     id: number | null;
     name: string | null;
     projectId: number | null;
+    finalMark?: number | null;
     users: ScaleTeamPerson[];
   } | null;
 }
@@ -343,6 +344,8 @@ export interface ProjectAttempt {
   projectsUserId: number | null;
   /** 1-based chronological attempt number (newest attempt is listed first). */
   attempt: number;
+  /** Project total mark for the attempt. */
+  finalMark: number | null;
   scaleTeams: ProjectScaleTeam[];
 }
 

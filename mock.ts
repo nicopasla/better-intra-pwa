@@ -1110,6 +1110,7 @@ export const mock = {
           id: 500 + source.id,
           name: `team-${l}`,
           projectId: 1000 + mockHash(target),
+          finalMark: source.finalMark,
           users: [person(l, profile.displayName)],
         },
       };
@@ -1129,6 +1130,7 @@ export const mock = {
       return {
         projectsUserId: source.id,
         attempt: index + 1,
+        finalMark: source.finalMark,
         scaleTeams,
       };
     });
