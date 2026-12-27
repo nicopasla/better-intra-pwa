@@ -294,79 +294,108 @@ const FIXED_PANEL_STYLE =
 function projectsTab(m: Me, showStale = false) {
   const p = m.projects;
   return html`
-    <div class="ft-panel-fixed px-4" data-no-swipe>
+    <div class="ft-panel-fixed ft-projects-panel px-4" data-no-swipe>
       ${showStale ? staleBanner() : ""}
-      <div class="ft-panel-scroll flex min-h-0 flex-col gap-3">
-        ${p.active.length
-      ? card(
-          html`<ul class="flex flex-col divide-y divide-base-300">
-            ${p.active.map((proj) => {
-              const href = projectUrl(proj);
-              const row = html`<span class="font-medium truncate"
-                  >${proj.name}</span
-                >
-                <span class="flex items-center gap-1.5 shrink-0">
-                  ${occurrenceBadge(proj.occurrence)}
-                  <span class="badge badge-warning badge-sm">in progress</span>
-                </span>`;
-              return html`<li class="py-2">
-                ${href
-                  ? html`<a
-                      href="${href}"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="flex items-center justify-between gap-2 no-underline text-base-content"
-                      >${row}</a
-                    >`
-                  : html`<div class="flex items-center justify-between gap-2">
-                      ${row}
-                    </div>`}
-              </li>`;
-            })}
-          </ul>`,
-          `Ongoing (${p.active.length})`,
-        )
-      : ""}
-    ${p.recent.length
-      ? card(
-          html`<ul class="flex flex-col divide-y divide-base-300">
-            ${p.recent.map((proj) => {
-              const href = projectUrl(proj);
-              const row = html`<div class="min-w-0">
-                  <div class="font-medium truncate">${proj.name}</div>
-                  <div class="flex items-center gap-1.5 text-xs opacity-60">
-                    <span>${proj.markedAt ? dateTime(proj.markedAt) : ""}</span>
-                    ${occurrenceBadge(proj.occurrence)}
-                  </div>
-                </div>
-                <span class="flex items-center gap-1.5 shrink-0">
-                  ${outstandingBadge(proj.outstanding)}
-                  <span
-                    class="badge badge-lg font-bold ${proj.validated
-                      ? "badge-success"
-                      : "badge-error"}"
-                    >${proj.finalMark ?? "—"}</span
+      ${p.active.length
+        ? html`<div class="ft-ongoing-wrap shrink-0">
+            ${card(
+              html`<div class="ft-ongoing-body">
+                  <ul
+                    class="flex min-h-0 flex-col divide-y divide-base-300 overflow-hidden"
                   >
-                </span>`;
-              return html`<li class="py-2">
-                ${href
-                  ? html`<a
-                      href="${href}"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="flex items-center justify-between gap-3 no-underline text-base-content"
-                      >${row}</a
-                    >`
-                  : html`<div class="flex items-center justify-between gap-3">
-                      ${row}
-                    </div>`}
-              </li>`;
-            })}
-          </ul>`,
-          `Completed (${p.recent.length})`,
-        )
-      : ""}
-      </div>
+                    ${p.active.map((proj) => {
+                  const href = projectUrl(proj);
+                  const row = html`<span class="font-medium truncate"
+                      >${proj.name}</span
+                    >
+                    <span class="flex items-center gap-1.5 shrink-0">
+                      ${occurrenceBadge(proj.occurrence)}
+                      <span class="badge badge-warning badge-sm"
+                        >in progress</span
+                      >
+                    </span>`;
+                  return html`<li class="py-2">
+                    ${href
+                      ? html`<a
+                          href="${href}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="flex items-center justify-between gap-2 no-underline text-base-content"
+                          >${row}</a
+                        >`
+                      : html`<div
+                          class="flex items-center justify-between gap-2"
+                        >
+                          ${row}
+                        </div>`}
+                  </li>`;
+                    })}
+                  </ul>
+                </div>`,
+              `Ongoing (${p.active.length})`,
+            )}
+          </div>`
+        : ""}
+      ${p.recent.length
+        ? html`<div
+            class="card flex min-h-0 flex-col overflow-hidden bg-base-100 shadow-xl"
+          >
+            <div class="card-body ft-card-tight min-h-0 flex flex-col">
+              <h2 class="card-title text-base">
+                Completed (${p.recent.length})
+              </h2>
+              <ul
+                class="ft-panel-scroll flex min-h-0 flex-1 flex-col divide-y divide-base-300"
+                @scroll=${(e: Event) => {
+                  const el = e.currentTarget as HTMLElement;
+                  el.closest(".ft-projects-panel")?.classList.toggle(
+                    "ft-projects-scrolled",
+                    el.scrollTop > 0,
+                  );
+                }}
+              >
+                ${p.recent.map((proj) => {
+                  const href = projectUrl(proj);
+                  const row = html`<div class="min-w-0">
+                      <div class="font-medium truncate">${proj.name}</div>
+                      <div
+                        class="flex items-center gap-1.5 text-xs opacity-60"
+                      >
+                        <span
+                          >${proj.markedAt ? dateTime(proj.markedAt) : ""}</span
+                        >
+                        ${occurrenceBadge(proj.occurrence)}
+                      </div>
+                    </div>
+                    <span class="flex items-center gap-1.5 shrink-0">
+                      ${outstandingBadge(proj.outstanding)}
+                      <span
+                        class="badge badge-lg font-bold ${proj.validated
+                          ? "badge-success"
+                          : "badge-error"}"
+                        >${proj.finalMark ?? "—"}</span
+                      >
+                    </span>`;
+                  return html`<li class="py-2">
+                    ${href
+                      ? html`<a
+                          href="${href}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="flex items-center justify-between gap-3 no-underline text-base-content"
+                          >${row}</a
+                        >`
+                      : html`<div
+                          class="flex items-center justify-between gap-3"
+                        >
+                          ${row}
+                        </div>`}
+                  </li>`;
+                })}
+              </ul>
+            </div>
+          </div>`
+        : ""}
     </div>
   `;
 }

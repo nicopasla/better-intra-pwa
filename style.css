@@ -1253,6 +1253,32 @@ html.ft-editing body {
   display: none;
 }
 
+.ft-ongoing-wrap .card-body {
+  transition: gap 240ms ease;
+}
+
+.ft-ongoing-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 240ms ease,
+    opacity 200ms ease;
+}
+
+.ft-ongoing-body > * {
+  min-height: 0;
+}
+
+.ft-projects-panel.ft-projects-scrolled .ft-ongoing-wrap .card-body {
+  gap: 0;
+}
+
+.ft-projects-panel.ft-projects-scrolled .ft-ongoing-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
 /* Fixed-content panels (profile projects/achievements, active clusters list):
    they sit above the tab bar and grow with their content, only scrolling inside
    once the available viewport height is reached. */
