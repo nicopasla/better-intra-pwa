@@ -460,7 +460,7 @@ const SCHOOL_BADGE_TIER_COLORS: Record<SchoolBadgeTier, string> = {
 
 function schoolBadgeCard(badge: SchoolBadge) {
   return html`<a
-    href="${SCHOOL_BADGES_REPO_URL}"
+    href="${badge.url}"
     target="_blank"
     rel="noopener noreferrer"
     class="flex min-w-0 flex-col items-center gap-1.5 rounded-xl border-2 border-base-300 bg-base-200/30 p-2 no-underline text-base-content transition-colors hover:bg-base-200/70"

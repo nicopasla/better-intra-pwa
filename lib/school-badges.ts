@@ -15,6 +15,7 @@ export interface SchoolBadge {
   milestone: number;
   tier: SchoolBadgeTier;
   url: string;
+  completedAt: number;
 }
 
 interface SchoolBadgeDef {
@@ -251,14 +252,24 @@ export function earnedSchoolBadges(projects: MeProjects): SchoolBadge[] {
       );
     const hasBonus = Boolean(def.bonus && marks.some((mark) => mark > 100));
     const file = hasBonus ? `${def.file}-bonus` : def.file;
+    const completedAt = Math.max(
+      0,
+      ...matched.map((p) => {
+        const ts = Date.parse(p.markedAt ?? "");
+        return Number.isFinite(ts) ? ts : 0;
+      }),
+    );
     earned.push({
       id: def.id,
       label: def.label,
       milestone: def.milestone,
       tier: def.kind === "exam" ? "exam" : hasBonus ? "bonus" : "project",
       url: rawSvgUrl(def.milestone, file),
+      completedAt,
     });
   }
 
-  return earned;
+  return earned.sort(
+    (a, b) => b.completedAt - a.completedAt || a.milestone - b.milestone,
+  );
 }
