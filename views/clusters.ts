@@ -196,7 +196,7 @@ export function clustersView(): unknown {
   mapExpanded = false;
   listExpanded = false;
   return html`
-    <div class="flex flex-col bg-base-100 -mx-4">
+    <div class="card overflow-hidden bg-base-100 shadow-xl mb-4">
       ${activeList()}
     </div>
   `;
@@ -468,7 +468,7 @@ function connectionRow(entry: OccupancyEntry): unknown {
           <div class="text-xs opacity-60 truncate">${entry.login}</div>
         </div>
         <span
-          class="badge badge-success badge-sm shrink-0 tabular-nums"
+          class="badge badge-success badge-md shrink-0 tabular-nums"
           title="connected at ${time}"
           >${ago}</span
         >
