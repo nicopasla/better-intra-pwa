@@ -11,7 +11,7 @@ import {
 } from "../data.ts";
 import { refresh } from "../refresh.ts";
 import { getSession } from "../api.ts";
-import { userLoginFromHash } from "../shell.ts";
+import { projectHref, userLoginFromHash } from "../shell.ts";
 import { isRetryableError, friendlyError, Retrier } from "../lib/retry.ts";
 import { dateTime } from "../lib/format.ts";
 import {
@@ -326,14 +326,7 @@ function card(content: unknown, title?: string) {
 // Projects
 // ---------------------------------------------------------------------------
 
-/** A user's occurrence page: 42 resolves the bare slug against whoever is
- *  logged in, so the `projects_users` id is needed to show the right owner. */
-const projectUrl = (p: { slug: string | null; id?: number | null }) =>
-  p.slug
-    ? p.id
-      ? `https://projects.intra.42.fr/projects/${p.slug}/projects_users/${p.id}`
-      : `https://projects.intra.42.fr/projects/${p.slug}`
-    : undefined;
+
 
 const occurrenceBadge = (n: number) =>
   n > 0
@@ -365,7 +358,9 @@ function projectsSection(p: UserProfile) {
       ? card(
           html`<ul class="flex flex-col divide-y divide-base-300">
             ${projects.active.map((proj) => {
-              const href = projectUrl(proj);
+              const href = proj.slug
+                ? projectHref(p.login, proj.slug)
+                : undefined;
               const row = html`<span class="font-medium truncate"
                   >${proj.name}</span
                 >
@@ -377,8 +372,6 @@ function projectsSection(p: UserProfile) {
                 ${href
                   ? html`<a
                       href="${href}"
-                      target="_blank"
-                      rel="noopener noreferrer"
                       class="flex items-center justify-between gap-2 no-underline text-base-content"
                       >${row}</a
                     >`
@@ -394,7 +387,7 @@ function projectsSection(p: UserProfile) {
     ${projects.recent.length
       ? card(
           html`<ul class="flex flex-col divide-y divide-base-300">
-            ${projects.recent.map((proj) => recentProjectRow(proj))}
+            ${projects.recent.map((proj) => recentProjectRow(proj, p.login))}
           </ul>`,
           `Completed (${projects.recent.length})`,
         )
@@ -402,8 +395,8 @@ function projectsSection(p: UserProfile) {
   `;
 }
 
-function recentProjectRow(proj: UserRecentProject) {
-  const href = projectUrl(proj);
+function recentProjectRow(proj: UserRecentProject, login: string) {
+  const href = proj.slug ? projectHref(login, proj.slug) : undefined;
   const row = html`<div class="min-w-0">
       <div class="font-medium truncate">${proj.name}</div>
       <div class="flex items-center gap-1.5 text-xs opacity-60">
@@ -421,8 +414,6 @@ function recentProjectRow(proj: UserRecentProject) {
     ${href
       ? html`<a
           href="${href}"
-          target="_blank"
-          rel="noopener noreferrer"
           class="flex items-center justify-between gap-3 no-underline text-base-content"
           >${row}</a
         >`

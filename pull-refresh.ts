@@ -1,4 +1,8 @@
-import { currentTab, userLoginFromHash } from "./shell.ts";
+import {
+  currentTab,
+  projectRouteFromHash,
+  userLoginFromHash,
+} from "./shell.ts";
 import { html, render as renderTemplate } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import LOGO_MONO_SVG from "./assets/logo-mono.svg?raw";
@@ -7,6 +11,7 @@ import { loadProfile } from "./views/profile.ts";
 import { loadFriends } from "./views/friends.ts";
 import { loadSettings } from "./views/settings.ts";
 import { loadUserProfile } from "./views/user-profile.ts";
+import { refreshProject } from "./views/project.ts";
 
 const THRESHOLD = 90;
 /** How far the page stays pulled while a reload runs. */
@@ -132,6 +137,10 @@ function settle(y: number): void {
 }
 
 function reloadCurrent(): void {
+  if (projectRouteFromHash()) {
+    refreshProject();
+    return;
+  }
   const profileLogin = userLoginFromHash();
   if (profileLogin) {
     void loadUserProfile(profileLogin, true);
@@ -155,6 +164,7 @@ function reloadCurrent(): void {
 
 /** Tabs with a reload path; elsewhere the gesture would do nothing. */
 function supportsReload(): boolean {
+  if (projectRouteFromHash()) return true;
   if (userLoginFromHash()) return true;
   const tab = currentTab();
   return (

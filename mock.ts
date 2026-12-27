@@ -1,4 +1,10 @@
-import type { StudentEntry, TransitBoard, UserProfile } from "./data.ts";
+import type {
+  ProjectScaleTeam,
+  ProjectScaleTeamsResponse,
+  StudentEntry,
+  TransitBoard,
+  UserProfile,
+} from "./data.ts";
 import { catImage } from "./lib/cat-images.ts";
 import type { SeatComponentKey } from "./views/clusters-feature/components.ts";
 import type {
@@ -915,6 +921,100 @@ export const mock = {
     };
   },
   userProfile: (login: string): UserProfile => mockProfile(login),
+  projectScaleTeams: (login: string, slug: string): ProjectScaleTeamsResponse => {
+    const l = login.trim().toLowerCase();
+    const target = slug.trim().toLowerCase();
+    const profile = mockProfile(l);
+    const sources = [
+      ...profile.projects.recent
+        .filter((p) => p.slug?.toLowerCase() === target && p.id != null)
+        .map((p) => ({
+          id: p.id as number,
+          name: p.name,
+          occurrence: p.occurrence,
+          status: "finished" as const,
+          validated: p.validated,
+          finalMark: p.finalMark,
+          markedAt: p.markedAt,
+        })),
+      ...profile.projects.active
+        .filter((p) => p.slug?.toLowerCase() === target && p.id != null)
+        .map((p) => ({
+          id: p.id as number,
+          name: p.name,
+          occurrence: p.occurrence,
+          status: "in_progress" as const,
+          validated: null,
+          finalMark: null,
+          markedAt: null,
+        })),
+    ].sort(
+      (a, b) =>
+        a.occurrence - b.occurrence ||
+        Date.parse(a.markedAt ?? "0") - Date.parse(b.markedAt ?? "0"),
+    );
+
+    const person = (personLogin: string, displayName?: string) => ({
+      login: personLogin,
+      displayName: displayName ?? personLogin,
+      avatarUrl: profile.avatar,
+    });
+
+    const attempts = sources.map((source, index) => {
+      const team: ProjectScaleTeam[] =
+        source.status === "finished"
+          ? [
+              {
+                id: 9000 + source.id,
+                beginAt: source.markedAt
+                  ? new Date(Date.parse(source.markedAt) - 3_600_000).toISOString()
+                  : null,
+                endAt: source.markedAt
+                  ? new Date(
+                      Date.parse(source.markedAt) - 3_600_000 + 900_000,
+                    ).toISOString()
+                  : null,
+                durationMinutes: 15,
+                grade: source.validated ? "ok" : "fail",
+                finalMark: source.finalMark,
+                flag: {
+                  name: source.validated ? "Ok" : "Fail",
+                  positive: Boolean(source.validated),
+                },
+                scale: { id: 2, name: "Standard", kind: "standard" },
+                comment: source.validated
+                  ? "Good work, everything required is present."
+                  : "Some requirements are missing.",
+                feedback: "Evaluator feedback from the defence.",
+                corrector: person(l === "amelie" ? "jdoe" : "amelie", "Amélie Martin"),
+                correctorHidden: false,
+                correcteds: [person(l, profile.displayName)],
+                correctedsHidden: false,
+                team: {
+                  id: 500 + source.id,
+                  name: `team-${l}`,
+                  projectId: 1000 + mockHash(target),
+                  users: [person(l, profile.displayName)],
+                },
+              },
+            ]
+          : [];
+      return {
+        projectsUserId: source.id,
+        attempt: index + 1,
+        scaleTeams: team,
+      };
+    });
+
+    return {
+      project: {
+        id: 1000 + mockHash(target),
+        name: sources[0]?.name ?? slug,
+        slug: target,
+      },
+      attempts: attempts.reverse(),
+    };
+  },
   logtime: (login: string) => ({ days: mockLogtimeDays(login) }),
   outstanding: { 101: 3, 102: 1 } as Record<number, number>,
   friends: [

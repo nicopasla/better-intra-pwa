@@ -2,7 +2,7 @@ import { html } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import { Me, ProfileStats, me, outstandingIds, profileStats } from "../data.ts";
 import { refresh } from "../refresh.ts";
-import { currentTab } from "../shell.ts";
+import { currentTab, projectHref } from "../shell.ts";
 import { getSession } from "../api.ts";
 import { readScopedCache, writeCache } from "../lib/cache.ts";
 import { isRetryableError, friendlyError, Retrier } from "../lib/retry.ts";
@@ -264,14 +264,7 @@ function card(content: unknown, title?: string) {
 // Projects
 // ---------------------------------------------------------------------------
 
-/** A user's occurrence page: 42 resolves the bare slug against whoever is
- *  logged in, so the `projects_users` id is needed to show the right owner. */
-const projectUrl = (p: { slug: string | null; id?: number | null }) =>
-  p.slug
-    ? p.id
-      ? `https://projects.intra.42.fr/projects/${p.slug}/projects_users/${p.id}`
-      : `https://projects.intra.42.fr/projects/${p.slug}`
-    : undefined;
+
 
 const occurrenceBadge = (n: number) =>
   n > 0
@@ -312,7 +305,9 @@ function projectsTab(m: Me, showStale = false) {
                     class="flex min-h-0 flex-col divide-y divide-base-300 overflow-hidden"
                   >
                     ${p.active.map((proj) => {
-                  const href = projectUrl(proj);
+                  const href = proj.slug
+                    ? projectHref(m.login, proj.slug)
+                    : undefined;
                   const row = html`<span class="font-medium truncate"
                       >${proj.name}</span
                     >
@@ -326,8 +321,6 @@ function projectsTab(m: Me, showStale = false) {
                     ${href
                       ? html`<a
                           href="${href}"
-                          target="_blank"
-                          rel="noopener noreferrer"
                           class="flex items-center justify-between gap-2 no-underline text-base-content"
                           >${row}</a
                         >`
@@ -363,7 +356,9 @@ function projectsTab(m: Me, showStale = false) {
                 }}
               >
                 ${p.recent.map((proj) => {
-                  const href = projectUrl(proj);
+                  const href = proj.slug
+                    ? projectHref(m.login, proj.slug)
+                    : undefined;
                   const row = html`<div class="min-w-0">
                       <div class="font-medium truncate">${proj.name}</div>
                       <div
@@ -388,8 +383,6 @@ function projectsTab(m: Me, showStale = false) {
                     ${href
                       ? html`<a
                           href="${href}"
-                          target="_blank"
-                          rel="noopener noreferrer"
                           class="flex items-center justify-between gap-3 no-underline text-base-content"
                           >${row}</a
                         >`

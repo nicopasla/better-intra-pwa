@@ -310,6 +310,57 @@ export const userProfile = (login: string) =>
         `/api/v1/private/profile?target=${encodeURIComponent(login)}`,
       );
 
+export interface ScaleTeamPerson {
+  login: string;
+  displayName: string | null;
+  avatarUrl?: string | null;
+}
+
+export interface ProjectScaleTeam {
+  id: number;
+  beginAt: string | null;
+  endAt: string | null;
+  durationMinutes: number | null;
+  grade: string | null;
+  finalMark: number | null;
+  flag: { name: string; positive: boolean } | null;
+  scale: { id: number | null; name: string | null; kind: string | null } | null;
+  comment: string | null;
+  feedback: string | null;
+  corrector: ScaleTeamPerson | null;
+  correctorHidden: boolean;
+  correcteds: ScaleTeamPerson[];
+  correctedsHidden: boolean;
+  team: {
+    id: number | null;
+    name: string | null;
+    projectId: number | null;
+    users: ScaleTeamPerson[];
+  } | null;
+}
+
+export interface ProjectAttempt {
+  projectsUserId: number | null;
+  /** 1-based chronological attempt number (newest attempt is listed first). */
+  attempt: number;
+  scaleTeams: ProjectScaleTeam[];
+}
+
+export interface ProjectScaleTeamsResponse {
+  project: { id: number; name: string | null; slug: string };
+  attempts: ProjectAttempt[];
+}
+
+/** All retries/attempts of a project for a user, with their scale teams. */
+export const projectScaleTeams = (login: string, slug: string) =>
+  mockMode
+    ? Promise.resolve(mock.projectScaleTeams(login, slug))
+    : json<ProjectScaleTeamsResponse>(
+        `/api/v1/private/project-scale-teams?target=${encodeURIComponent(
+          login,
+        )}&slug=${encodeURIComponent(slug)}`,
+      );
+
 export interface LogtimeWeek {
   /** First day of the requested week (`YYYY-MM-DD`). */
   start: string;

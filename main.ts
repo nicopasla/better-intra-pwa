@@ -24,6 +24,7 @@ import {
 } from "./lib/campus-badges.ts";
 import {
   currentTab,
+  projectRouteFromHash,
   redirectToDashboard,
   renderScreen,
   renderShell,
@@ -70,6 +71,7 @@ import {
   loadUserProfile,
   userProfileView,
 } from "./views/user-profile.ts";
+import { projectView, refreshProject } from "./views/project.ts";
 import { settingsView, loadSettings } from "./views/settings.ts";
 import {
   discardPushSubscription,
@@ -352,6 +354,11 @@ function triggerLoad(tab: Tab, force = false): void {
 
 /** Re-fetch the active tab's data (used by visibility/storage sync). */
 function refreshActiveTab(force = false): void {
+  const projectRoute = projectRouteFromHash();
+  if (projectRoute) {
+    refreshProject();
+    return;
+  }
   const profileLogin = userLoginFromHash();
   if (profileLogin) {
     if (!force && Date.now() - lastProfileLoadedAt < FRESH_MS) return;
@@ -441,6 +448,15 @@ function renderBody(): void {
     showDownScreen(downPreview);
     return;
   }
+  const projectRoute = projectRouteFromHash();
+  if (projectRoute) {
+    setViewportLock(false);
+    renderShell(
+      null,
+      projectView(projectRoute.login, projectRoute.slug),
+    );
+    return;
+  }
   const profileLogin = userLoginFromHash();
   if (profileLogin) {
     setViewportLock(false);
@@ -512,8 +528,11 @@ function closeOpenDialogs(): void {
 
 function renderRoute(): void {
   closeOpenDialogs();
-  if (userLoginFromHash()) lastProfileLoadedAt = Date.now();
-  else {
+  if (projectRouteFromHash()) {
+    // Project page drives its own load via projectView().
+  } else if (userLoginFromHash()) {
+    lastProfileLoadedAt = Date.now();
+  } else {
     // Remember where the user left off for the next cold start.
     setLastTab(currentTab());
     triggerLoad(currentTab());

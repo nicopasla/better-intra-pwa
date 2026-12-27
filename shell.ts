@@ -62,6 +62,42 @@ export function userLoginFromHash(): string | null {
   return match ? match[1].toLowerCase() : null;
 }
 
+const PROJECT_ROUTE =
+  /^\/?project\/([a-z0-9_-]{1,32})\/([a-z0-9._-]{1,128})$/i;
+
+export interface ProjectRoute {
+  login: string;
+  slug: string;
+}
+
+/** Project detail route (`#/project/<login>/<slug>`), or null elsewhere. */
+export function projectRouteFromHash(): ProjectRoute | null {
+  const match = PROJECT_ROUTE.exec(location.hash.replace(/^#/, ""));
+  if (!match) return null;
+  return {
+    login: match[1].toLowerCase(),
+    slug: match[2].toLowerCase(),
+  };
+}
+
+/** Hash href for a user's project detail page. */
+export function projectHref(login: string, slug: string): string {
+  return `#/project/${encodeURIComponent(login.trim().toLowerCase())}/${encodeURIComponent(
+    slug.trim().toLowerCase(),
+  )}`;
+}
+
+export function navigateToProject(login: string, slug: string): void {
+  const normalizedLogin = login.trim().toLowerCase();
+  const normalizedSlug = slug.trim().toLowerCase();
+  if (!/^[a-z0-9_-]{1,32}$/.test(normalizedLogin)) return;
+  if (!/^[a-z0-9._-]{1,128}$/.test(normalizedSlug)) return;
+  const target = projectHref(normalizedLogin, normalizedSlug);
+  if (location.hash === target) return;
+  location.hash = target.slice(1);
+  routeRenderer();
+}
+
 type RouteRenderer = () => void;
 let routeRenderer: RouteRenderer = () => {};
 
