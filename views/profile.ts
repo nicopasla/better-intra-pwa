@@ -292,7 +292,7 @@ const outstandingBadge = (n: number) =>
     ? html`<span
         class="badge badge-lg badge-outline badge-warning gap-1 tabular-nums"
         title="Outstanding corrector"
-        >⭐ ${n}</span
+        >${n} ⭐</span
       >`
     : "";
 
