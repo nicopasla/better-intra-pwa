@@ -36,7 +36,7 @@ function isScrollArea(target: EventTarget | null): boolean {
   const el = target as Element | null;
   return Boolean(
     el?.closest?.(
-      "[data-no-swipe], .overflow-auto, .overflow-y-auto, .overflow-scroll",
+      "[data-no-swipe], .overflow-auto, .overflow-y-auto, .overflow-scroll, .ft-panel-scroll",
     ),
   );
 }

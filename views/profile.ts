@@ -294,13 +294,10 @@ const FIXED_PANEL_STYLE =
 function projectsTab(m: Me, showStale = false) {
   const p = m.projects;
   return html`
-    <div
-      class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
-      style="${FIXED_PANEL_STYLE}"
-    >
+    <div class="ft-panel-fixed px-4" data-no-swipe>
       ${showStale ? staleBanner() : ""}
-      <div class="ft-panel-scroll flex min-h-0 flex-1 flex-col gap-3">
-    ${p.active.length
+      <div class="ft-panel-scroll flex min-h-0 flex-col gap-3">
+        ${p.active.length
       ? card(
           html`<ul class="flex flex-col divide-y divide-base-300">
             ${p.active.map((proj) => {
@@ -422,19 +419,16 @@ function achievementFallbackIcon() {
 function achievementsTab(m: Me, showStale = false) {
   const title = `Achievements (${m.achievementsCount})`;
   return html`
-    <div
-      class="fixed left-0 right-0 z-10 flex flex-col gap-3 px-4"
-      style="${FIXED_PANEL_STYLE}"
-    >
+    <div class="ft-panel-fixed px-4" data-no-swipe>
       ${showStale ? staleBanner() : ""}
       <div
-        class="card flex min-h-0 flex-1 flex-col overflow-hidden bg-base-100 shadow-xl"
+        class="card flex min-h-0 flex-col overflow-hidden bg-base-100 shadow-xl"
       >
         <div class="card-body ft-card-tight min-h-0 flex flex-col">
           <h2 class="card-title text-base">${title}</h2>
           ${m.achievements.length === 0
             ? html`<p class="text-sm opacity-60">No achievements yet.</p>`
-            : html`<ul class="list ft-panel-scroll min-h-0 flex-1">
+            : html`<ul class="list ft-panel-scroll min-h-0">
                 ${m.achievements.map((a) => {
                   // Only the signed proxy can serve these cross-origin; the
                   // raw CDN path always 403s in the PWA.

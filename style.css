@@ -1254,7 +1254,23 @@ html.ft-editing body {
 }
 
 /* Fixed-content panels (profile projects/achievements, active clusters list):
-   content scrolls inside the card with a visible thin side scrollbar. */
+   they sit above the tab bar and grow with their content, only scrolling inside
+   once the available viewport height is reached. */
+.ft-panel-fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(env(safe-area-inset-top) + 1rem);
+  bottom: calc(var(--ft-bottom-h, 7.25rem) + 0.75rem);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: fit-content;
+  max-height: calc(100vh - env(safe-area-inset-top) - 1rem - var(--ft-bottom-h, 7.25rem) - 0.75rem);
+  max-height: calc(100dvh - env(safe-area-inset-top) - 1rem - var(--ft-bottom-h, 7.25rem) - 0.75rem);
+}
+
 .ft-panel-scroll {
   overflow-y: auto;
   min-height: 0;
