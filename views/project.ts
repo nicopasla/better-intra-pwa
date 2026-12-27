@@ -425,7 +425,7 @@ function projectPage() {
   const attempts = s.data?.attempts ?? [];
 
   return html`
-    <div class="ft-project-page flex flex-col gap-4">
+    <div class="ft-project-page flex flex-col gap-4 pb-4">
       <div class="flex items-center gap-2 min-w-0 px-1">
 
             <button
