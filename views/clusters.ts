@@ -3,8 +3,7 @@ import { repeat } from "lit-html/directives/repeat.js";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
 import USER_GROUP_SVG from "../assets/user-round-group.svg?raw";
 import USER_SEARCH_SVG from "../assets/user-search.svg?raw";
-import FRIENDS_SVG from "../assets/friends.svg?raw";
-import FRIEND_SVG from "../assets/face-slightly-smiling-plus.svg?raw";
+import USER_CHECK_SVG from "../assets/user-check.svg?raw";
 import MAXIMIZE_SVG from "../assets/maximize.svg?raw";
 import MINIMIZE_SVG from "../assets/minimize.svg?raw";
 import BUG_SVG from "../assets/bug.svg?raw";
@@ -197,14 +196,10 @@ export function clustersView(): unknown {
   mapExpanded = false;
   listExpanded = false;
   return html`
-    <div class="flex flex-col bg-base-100 rounded-b-xl mb-4">
+    <div class="flex flex-col bg-base-100 -mx-4">
       ${activeList()}
     </div>
   `;
-}
-
-function isWifiHost(host: string): boolean {
-  return (host || "").trim().toLowerCase().startsWith("wifi-");
 }
 
 function activeAvatarSrc(entry: OccupancyEntry): string {
@@ -226,102 +221,6 @@ function visibleActiveUsers(): OccupancyEntry[] {
   );
 }
 
-const activeChipStyle =
-  "border:1px solid var(--color-info);background:color-mix(in oklab, var(--color-info) 15%, transparent);color:var(--color-info);border-radius:var(--radius-field);";
-
-function activeCard(entry: OccupancyEntry): unknown {
-  const login = entry.login;
-  const loginKey = login.trim().toLowerCase();
-  const friend = loginKey !== sessionLogin() && friends.has(loginKey);
-  const wifi = isWifiHost(entry.host);
-  const since = new Date(entry.begin_at);
-  const valid = Boolean(entry.begin_at) && !Number.isNaN(since.getTime());
-  const time = valid
-    ? since.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-    : "—";
-  const ago = valid ? formatTimeAgo(since.getTime()) : "—";
-  const avatar = activeAvatarSrc(entry);
-  const fallback = initialAvatarDataUrl(login);
-
-  return html`<div
-    class="flex min-w-0 flex-col items-center gap-1.5 rounded-xl bg-base-200 p-2 text-center"
-  >
-    <a
-      href="#/u/${login}"
-      class="relative block shrink-0 leading-none no-underline rounded-full ${friend
-        ? "ring-2 ring-info"
-        : ""}"
-      aria-label="Open ${login}'s profile"
-    >
-      <img
-        class="size-16 rounded-full object-cover bg-base-300 skeleton"
-        src=${avatar}
-        alt=""
-        loading="lazy"
-        referrerpolicy="no-referrer"
-        @load=${avatarLoaded}
-        @error=${(e: Event) => {
-          const img = e.target as HTMLImageElement;
-          if (!img.isConnected) return;
-          if (img.dataset.fallbackSet) {
-            img.classList.remove("skeleton");
-            return;
-          }
-          img.dataset.fallbackSet = "1";
-          img.classList.add("skeleton");
-          img.src = fallback;
-        }}
-      />
-      ${friend
-        ? html`<span
-            class="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full bg-info text-info-content ring-2 ring-base-200"
-            title="Friend"
-            aria-label="Friend"
-            >${unsafeHTML(
-              FRIENDS_SVG.replace(
-                "<svg",
-                '<svg fill="currentColor" width="12" height="12"',
-              ),
-            )}</span
-          >`
-        : ""}
-    </a>
-    <a
-      href="#/u/${login}"
-      class="w-full truncate text-sm font-bold text-base-content no-underline"
-      >${login}</a
-    >
-    <div class="flex w-full flex-wrap items-center justify-center gap-1">
-      ${wifi
-        ? html`<span
-            class="max-w-full truncate px-1.5 py-0.5 text-[10px] font-semibold"
-            style="${activeChipStyle}"
-            title="Connected over Wi-Fi · since ${time}"
-            >Wi-Fi</span
-          >`
-        : html`<button
-            type="button"
-            class="max-w-full truncate px-1.5 py-0.5 font-mono text-[10px] font-semibold"
-            style="${activeChipStyle}"
-            title="Show this seat on the map"
-            @click=${() => navigateToSeat(entry.host)}
-          >
-            ${entry.host}
-          </button>`}
-      <span
-        class="px-1.5 py-0.5 text-[10px] font-semibold tabular-nums"
-        style="${activeChipStyle}"
-        title="Connected since ${time}"
-        >${ago}</span
-      >
-    </div>
-  </div>`;
-}
-
 function activeList(): unknown {
   if (loading && entries.length === 0) return rowSkeleton(7);
   if (error && entries.length === 0) {
@@ -335,21 +234,144 @@ function activeList(): unknown {
       </button>
     </div>`;
   }
-  const visible = visibleActiveUsers();
-  return html`<div class="flex flex-col">
-    ${visible.length === 0
-      ? html`<div class="px-6 py-12 text-center text-sm opacity-60">
-          No one is online right now.
-        </div>`
-      : html`<div class="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3">
-          ${repeat(
-            visible,
-            (entry) =>
-              `${entry.login}\n${entry.host}\n${activeAvatarSrc(entry)}`,
-            (entry) => activeCard(entry),
-          )}
-        </div>`}
-  </div>`;
+  if (entries.length === 0) {
+    return html`<div class="flex justify-center py-12 px-6 text-sm opacity-60">
+      No one is online right now.
+    </div>`;
+  }
+  const sorted = visibleActiveUsers();
+  return html`
+    <ul class="flex flex-col divide-y divide-base-300">
+      ${repeat(
+        sorted,
+        (entry) =>
+          `${entry.login}\n${entry.host}\n${activeAvatarSrc(entry)}`,
+        (entry) => row(entry),
+      )}
+    </ul>
+  `;
+}
+
+function isWifiHost(host: string): boolean {
+  return (host || "").trim().toLowerCase().startsWith("wifi-");
+}
+
+function durationLabel(ts: number): string {
+  const mins = Math.max(0, Math.round((Date.now() - ts) / 60_000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${m}m`;
+}
+
+function row(e: OccupancyEntry): unknown {
+  const since = new Date(e.begin_at);
+  const valid = Boolean(e.begin_at) && !Number.isNaN(since.getTime());
+  const time = valid
+    ? since.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+    : "";
+  const sinceTip = valid
+    ? `Connected since ${time}, ${durationLabel(since.getTime())}`
+    : "";
+  const loginKey = e.login.trim().toLowerCase();
+  const friend = loginKey !== sessionLogin() && friends.has(loginKey);
+  const wifi = isWifiHost(e.host);
+  const fallbackAvatar = initialAvatarDataUrl(e.login);
+  const avatar = activeAvatarSrc(e);
+  const radius = "var(--radius-selector)";
+  const locationRadius = valid ? `${radius} ${radius} 0 0` : radius;
+  const timeRadius = `0 0 ${radius} ${radius}`;
+  return html`
+    <li>
+      <div
+        class="flex items-center gap-3 py-2 px-4 transition-colors hover:bg-base-200/60"
+      >
+        <a
+          href="#/u/${e.login}"
+          class="flex items-center gap-3 flex-1 min-w-0 no-underline text-base-content"
+          aria-label="Open ${e.name || e.login} (${e.login}) profile${friend
+            ? ", friend"
+            : ""}"
+        >
+          <span class="relative shrink-0">
+            <img
+              class="size-10 rounded-full object-cover shrink-0 bg-base-200 skeleton ${friend
+                ? "ring-2 ring-info ring-offset-2 ring-offset-base-100"
+                : ""}"
+              src="${avatar}"
+              alt="${e.login}"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              @load=${avatarLoaded}
+              @error=${(ev: Event) => {
+                const img = ev.target as HTMLImageElement;
+                if (!img.isConnected) return;
+                if (img.dataset.fallbackSet) {
+                  img.classList.remove("skeleton");
+                  return;
+                }
+                img.dataset.fallbackSet = "1";
+                img.classList.add("skeleton");
+                img.src = fallbackAvatar;
+              }}
+            />
+            ${friend
+              ? html`<span
+                  class="absolute -bottom-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-info text-info-content ring-2 ring-base-100"
+                  title="Friend"
+                  aria-hidden="true"
+                  >${unsafeHTML(
+                    USER_CHECK_SVG.replace(
+                      "<svg",
+                      '<svg width="10" height="10"',
+                    ),
+                  )}</span
+                >`
+              : ""}
+          </span>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold line-clamp-2 break-words">
+              ${e.name || e.login}
+            </div>
+            <div class="text-xs text-base-content/80 truncate">
+              ${e.login}
+            </div>
+          </div>
+        </a>
+        <div class="join join-vertical shrink-0 [&>*]:w-full">
+          ${wifi
+            ? html`<span
+                class="badge badge-secondary badge-md join-item"
+                style="border-radius:${locationRadius}"
+                data-tip="${sinceTip || "Connected over Wi-Fi"}"
+                title="Connected over Wi-Fi (${e.host})"
+                >Wi-Fi</span
+              >`
+            : html`<button
+                type="button"
+                class="badge badge-secondary badge-md join-item cursor-pointer transition-all hover:brightness-110 active:scale-95"
+                style="border-radius:${locationRadius}"
+                title="Show ${e.host} on the cluster map"
+                aria-label="Show ${e.host} on the cluster map"
+                @click=${() => navigateToSeat(e.host)}
+              >
+                ${e.host}
+              </button>`}
+          ${valid
+            ? html`<span
+                class="badge badge-success badge-md join-item font-medium tabular-nums"
+                style="border-radius:${timeRadius}"
+                data-tip="${sinceTip}"
+                >${durationLabel(since.getTime())}</span
+              >`
+            : ""}
+        </div>
+      </div>
+    </li>
+  `;
 }
 
 function seatedEntries(map: ClusterMapDef): OccupancyEntry[] {
@@ -394,49 +416,57 @@ function connectionRow(entry: OccupancyEntry): unknown {
   const ago = valid ? formatTimeAgo(since.getTime()) : "—";
   const fallbackAvatar = initialAvatarDataUrl(entry.login);
   const avatar = activeAvatarSrc(entry);
+  const loginKey = entry.login.trim().toLowerCase();
+  const friend = loginKey !== sessionLogin() && friends.has(loginKey);
   return html`
     <li>
       <a
         href="#/u/${entry.login}"
         class="flex items-center gap-2.5 py-1.5 min-w-0 text-base-content no-underline"
-        title="${entry.host} · since ${time}"
+        title="${entry.host}, since ${time}${friend ? ", friend" : ""}"
       >
-        <img
-          class="size-8 rounded-full object-cover shrink-0 bg-base-200 skeleton"
-          src="${avatar}"
-          alt="${entry.login}"
-          loading="lazy"
-          referrerpolicy="no-referrer"
-          @load=${avatarLoaded}
-          @error=${(ev: Event) => {
-            const img = ev.target as HTMLImageElement;
-            if (!img.isConnected) return;
-            if (img.dataset.fallbackSet) {
-              img.classList.remove("skeleton");
-              return;
-            }
-            img.dataset.fallbackSet = "1";
-            img.classList.add("skeleton");
-            img.src = fallbackAvatar;
-          }}
-        />
+        <span class="relative shrink-0">
+          <img
+            class="size-8 rounded-full object-cover shrink-0 bg-base-200 skeleton ${friend
+              ? "ring-2 ring-info ring-offset-2 ring-offset-base-100"
+              : ""}"
+            src="${avatar}"
+            alt="${entry.login}"
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            @load=${avatarLoaded}
+            @error=${(ev: Event) => {
+              const img = ev.target as HTMLImageElement;
+              if (!img.isConnected) return;
+              if (img.dataset.fallbackSet) {
+                img.classList.remove("skeleton");
+                return;
+              }
+              img.dataset.fallbackSet = "1";
+              img.classList.add("skeleton");
+              img.src = fallbackAvatar;
+            }}
+          />
+          ${friend
+            ? html`<span
+                class="absolute -bottom-1 -right-1 flex size-3.5 items-center justify-center rounded-full bg-info text-info-content ring-2 ring-base-100"
+                title="Friend"
+                aria-hidden="true"
+                >${unsafeHTML(
+                  USER_CHECK_SVG.replace(
+                    "<svg",
+                    '<svg width="9" height="9"',
+                  ),
+                )}</span
+              >`
+            : ""}
+        </span>
         <div class="flex-1 min-w-0">
           <div class="text-sm font-semibold line-clamp-2 break-words">
             ${entry.name || entry.login}
           </div>
           <div class="text-xs opacity-60 truncate">${entry.login}</div>
         </div>
-        ${friends.has(entry.login.trim().toLowerCase()) &&
-        entry.login.trim().toLowerCase() !== sessionLogin()
-          ? html`<span
-              class="size-4 shrink-0 flex items-center justify-center text-info"
-              title="Friend"
-              aria-label="Friend"
-              >${unsafeHTML(
-                FRIEND_SVG.replace("<svg", '<svg width="16" height="16"'),
-              )}</span
-            >`
-          : ""}
         <span
           class="badge badge-success badge-sm shrink-0 tabular-nums"
           title="connected at ${time}"
@@ -715,12 +745,11 @@ function mapView(map: ClusterMapDef): unknown {
             ${svg
               ? connections.length
                 ? html`<div
-                    class="min-h-0 flex-1 overflow-y-auto -mr-3 pr-3 ${listExpanded
+                    class="no-scrollbar min-h-0 flex-1 overflow-y-auto ${listExpanded
                       ? "pb-10"
                       : ""}"
-                    style="scrollbar-gutter:stable"
                   >
-                    <ul class="flex flex-col divide-y divide-base-300">
+                    <ul class="flex flex-col divide-y divide-base-300 pl-1">
                       ${repeat(
                         connections,
                         (entry) =>
@@ -805,7 +834,7 @@ export function clustersBottomBar(): unknown {
   const online = entries.length;
   const activeTitle = isActive
     ? `Sorted by ${activeSortLabel(sortState)}${
-        online ? ` · ${online} online` : ""
+        online ? `, ${online} online` : ""
       } — tap to change sorting`
     : online
       ? `Active — ${online} online`
