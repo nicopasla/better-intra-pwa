@@ -63,7 +63,7 @@ function mockProfile(login: string): UserProfile {
     displayName: name,
     usualFullName: name,
     avatar: catImage(hash % 100000),
-    kind: "student",
+    kind: "Cadet",
     staff: false,
     alumni: l === "dleroy",
     active: l !== "cpetit",
@@ -311,7 +311,7 @@ export const mock = {
     displayName: "Marie-Charlotte de la Fontaine-Beaumont",
     usualFullName: "Marie-Charlotte de la Fontaine-Beaumont",
     image: catImage(1),
-    kind: "student",
+    kind: "Cadet",
     staff: false,
     alumni: false,
     active: true,
@@ -933,7 +933,10 @@ export const mock = {
     };
   },
   userProfile: (login: string): UserProfile => mockProfile(login),
-  projectScaleTeams: (login: string, slug: string): ProjectScaleTeamsResponse => {
+  projectScaleTeams: (
+    login: string,
+    slug: string,
+  ): ProjectScaleTeamsResponse => {
     const l = login.trim().toLowerCase();
     const target = slug.trim().toLowerCase();
     const profile = mockProfile(l);
@@ -1086,9 +1089,7 @@ export const mock = {
         correctors[(index + variant) % correctors.length] === l
           ? correctors[(index + variant + 1) % correctors.length]
           : correctors[(index + variant) % correctors.length];
-      const beginBase = source.markedAt
-        ? Date.parse(source.markedAt)
-        : now;
+      const beginBase = source.markedAt ? Date.parse(source.markedAt) : now;
       const beginAt = new Date(
         beginBase - (variant + 1) * 3_600_000,
       ).toISOString();
@@ -1167,7 +1168,7 @@ export const mock = {
       avatarPosY: 50,
       avatarScale: 100,
       level: 14.32,
-      grade: "Member at 42cursus",
+      grade: "Cadet",
       isOnline: true,
       lastSeen: "fu-c1-p1",
       poolLabel: "06/2001",
@@ -1185,7 +1186,7 @@ export const mock = {
       avatarPosY: 40,
       avatarScale: 130,
       level: 7.9,
-      grade: "Learner",
+      grade: "Cadet",
       isOnline: true,
       lastSeen: "fu-c2-p2",
       poolLabel: null,
@@ -1221,7 +1222,7 @@ export const mock = {
       avatarPosY: 50,
       avatarScale: 100,
       level: 21.05,
-      grade: "Member",
+      grade: "Cadet",
       isOnline: false,
       lastSeen: null,
       poolLabel: null,
@@ -1239,7 +1240,7 @@ export const mock = {
       avatarPosY: 50,
       avatarScale: 100,
       level: 5.67,
-      grade: "Member",
+      grade: "Cadet",
       isOnline: true,
       lastSeen: "fu-c3-p1",
       poolLabel: "06/2001",
