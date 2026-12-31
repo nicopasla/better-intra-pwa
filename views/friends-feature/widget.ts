@@ -47,29 +47,6 @@ const MEDALS = ["medal-glow-gold", "medal-glow-silver", "medal-glow-bronze"];
 
 const showingOriginalAvatars = new Map<string, boolean>();
 
-function levelFraction(level: number): number {
-  return level % 1;
-}
-
-function renderLevelBar(level: number) {
-  const pct = Math.round(levelFraction(level) * 100);
-  const whole = Math.floor(level);
-  return html`
-    <div class="flex items-center gap-1.5 w-full">
-      <progress
-        class="progress progress-primary flex-1"
-        value="${pct}"
-        max="100"
-        style="height:1rem"
-        aria-label="Level progress to level ${whole + 1}"
-      ></progress>
-      <span class="text-lg font-bold tabular-nums opacity-60 w-8 shrink-0"
-        >${whole + 1}</span
-      >
-    </div>
-  `;
-}
-
 function renderFriendRow(
   friend: FriendData,
   rank = -1,
@@ -109,10 +86,6 @@ function renderFriendRow(
         refresh();
       }
     : undefined;
-
-  /** Same solid badge shape and colours as the students/profile cards. */
-  const badgeShape =
-    "border-radius:var(--badge-radius);height:auto;padding-block:0.15rem;";
 
   return html`
     <!-- Avatar -->
@@ -182,17 +155,6 @@ function renderFriendRow(
       </div>
     </div>
 
-    <!-- Level badge -->
-    <div
-      class="badge badge-md badge-primary gap-1 px-2 ${medalClass}"
-      data-ft-level-badge
-      style="border-radius:var(--badge-radius);height:auto;padding-block:0.15rem;font-weight:600;"
-    >
-      <span class="text-sm font-bold tabular-nums"
-        >${friend.level.toFixed(2)}</span
-      >
-    </div>
-
     <!-- Main info -->
     <div class="text-base-content" data-ft-info>
       <!-- Login + display name -->
@@ -210,8 +172,11 @@ function renderFriendRow(
           : ""}
       </div>
 
-      <!-- Grade + pool -->
-      ${friend.grade || friend.poolLabel
+      <!-- Grade + pool + location -->
+      ${friend.grade ||
+      friend.poolLabel ||
+      (friend.isOnline && friend.lastSeen) ||
+      (!friend.isOnline && friend.lastOnlineTimestamp)
         ? html` <div
             class="flex items-center gap-1 flex-wrap min-w-0"
             data-ft-row="meta"
@@ -219,82 +184,94 @@ function renderFriendRow(
             ${[
               friend.grade
                 ? html`<span
-                    class="badge badge-neutral badge-md gap-1 px-2"
-                    style="${badgeShape}"
+                    class="badge badge-md gap-1 px-2"
+                    style="color:color-mix(in oklab, var(--color-accent) 75%, var(--color-base-content));border:3px solid color-mix(in oklab, var(--color-accent) 40%, transparent);background-color:color-mix(in oklab, var(--color-accent) 10%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;"
                     >${friend.grade}</span
                   >`
                 : "",
               friend.poolLabel
                 ? html`<span
-                    class="badge badge-info badge-md gap-1 px-2"
-                    style="${badgeShape}"
+                    class="badge badge-md gap-1 px-2"
+                    style="color:color-mix(in oklab, var(--color-accent) 75%, var(--color-base-content));border:3px solid color-mix(in oklab, var(--color-accent) 40%, transparent);background-color:color-mix(in oklab, var(--color-accent) 10%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;"
                     >${friend.poolLabel}</span
                   >`
                 : "",
-            ].filter((p) => p)}
+              friend.isOnline && friend.lastSeen
+                ? html`<a
+                    href="#/clusters?seat=${encodeURIComponent(friend.lastSeen)}"
+                    class="badge badge-success badge-md gap-1 px-2 hover:brightness-110 transition-all cursor-pointer no-underline ${staleOnline
+                      ? "opacity-50"
+                      : ""}"
+                    style="color:color-mix(in oklab, var(--color-success) 75%, var(--color-base-content));background-color:color-mix(in oklab, var(--color-success) 10%, transparent);border:3px solid color-mix(in oklab, var(--color-success) 55%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;font-weight:600;"
+                    data-tip="${staleOnline
+                      ? `Last known seat ${friend.lastSeen} — online status may be stale`
+                      : `Show ${friend.lastSeen} on the cluster map`}"
+                    @click=${(event: Event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      navigateToSeat(friend.lastSeen!);
+                    }}
+                  >
+                    <span class="font-semibold">${friend.lastSeen}</span>
+                    <span
+                      class="size-2.5 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                      >${unsafeHTML(ARROW_SHARE_SVG)}</span
+                    >
+                  </a>`
+                : !friend.isOnline && friend.lastOnlineTimestamp
+                  ? html`<span
+                      class="badge badge-md gap-1 px-2 font-mono"
+                      style="color:color-mix(in oklab, var(--color-accent) 75%, var(--color-base-content));border:3px solid color-mix(in oklab, var(--color-accent) 40%, transparent);background-color:color-mix(in oklab, var(--color-accent) 10%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;"
+                      >${relativeTime(friend.lastOnlineTimestamp)}</span
+                    >`
+                  : "",
+            ].filter((part) => part)}
           </div>`
         : ""}
 
-      <!-- Evaluation points + wallet + location -->
+      <!-- Level + wallet + evaluation badges (full-width row) -->
       <div
-        class="flex items-center gap-1 flex-wrap min-w-0"
-        data-ft-row="stats"
+        class="flex items-center gap-1.5 flex-wrap min-w-0"
+        data-ft-badges
       >
-        ${[
-          html`<span
-            class="badge badge-warning badge-md gap-1 px-2"
-            style="${badgeShape}"
-            >${unsafeHTML(svgIcon(EVAL_SVG))}<span class="text-sm font-semibold"
-              >${friend.correctionPoints}</span
-            ></span
-          >`,
-          html`<span
-            class="badge badge-secondary badge-md gap-1 px-2"
-            style="${badgeShape}"
-            >${unsafeHTML(svgIcon(WALLET_SVG))}<span
-              class="text-sm font-semibold"
-              >${friend.wallet}</span
-            ></span
-          >`,
-          friend.isOnline && friend.lastSeen
-            ? html`<a
-                href="#/clusters?seat=${encodeURIComponent(friend.lastSeen)}"
-                class="badge badge-success badge-md gap-1 px-2 hover:brightness-110 transition-all cursor-pointer no-underline ${staleOnline
-                  ? "opacity-50"
-                  : ""}"
-                style="border:3px solid color-mix(in oklab, var(--color-success) 55%, transparent);border-radius:var(--badge-radius);height:auto;padding-block:0.15rem;font-weight:600;"
-                data-tip="${staleOnline
-                  ? `Last known seat ${friend.lastSeen} — online status may be stale`
-                  : `Show ${friend.lastSeen} on the cluster map`}"
-                @click=${(event: Event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  navigateToSeat(friend.lastSeen!);
-                }}
-              >
-                <span class="text-sm font-semibold">${friend.lastSeen}</span>
-                <span
-                  class="size-2.5 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
-                  >${unsafeHTML(ARROW_SHARE_SVG)}</span
-                >
-              </a>`
-            : !friend.isOnline && friend.lastOnlineTimestamp
-              ? html`<span
-                  class="badge badge-accent badge-md gap-1 px-2 tabular-nums"
-                  style="${badgeShape}"
-                  >${relativeTime(friend.lastOnlineTimestamp)}</span
-                >`
-              : "",
-        ].filter((p) => p)}
-      </div>
-
-      <!-- Level bar -->
-      <div
-        class="overflow-hidden w-full"
-        style="border-radius:0.75rem;"
-        data-ft-row="level"
-      >
-        ${renderLevelBar(friend.level)}
+        <span
+          class="badge badge-md badge-primary gap-1.5 px-2 ${medalClass}"
+          data-ft-level-badge
+          style="color:color-mix(in oklab, var(--color-primary) 75%, var(--color-base-content));background-color:color-mix(in oklab, var(--color-primary) 10%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;font-weight:600;"
+        >
+          <span
+            class="w-4 h-4 shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+            >${unsafeHTML(svgIcon(RANKING_SVG))}</span
+          >
+          <span class="ft-badge-label font-semibold opacity-70">Level</span>
+          <span class="font-bold font-mono">${friend.level.toFixed(2)}</span>
+        </span>
+        <span class="flex items-center gap-1.5 flex-wrap" data-ft-points>
+          <span
+            class="badge badge-md gap-1.5 px-2"
+            data-tip="Wallet"
+            style="color:color-mix(in oklab, var(--color-warning) 75%, var(--color-base-content));border:3px solid color-mix(in oklab, var(--color-warning) 45%, transparent);background-color:color-mix(in oklab, var(--color-warning) 10%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;font-weight:600;"
+          >
+            <span
+              class="w-4 h-4 shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+              >${unsafeHTML(svgIcon(WALLET_SVG))}</span
+            >
+            <span class="ft-badge-label font-semibold opacity-70">Wallet</span>
+            <span class="font-bold font-mono">${friend.wallet}</span>
+          </span>
+          <span
+            class="badge badge-md gap-1.5 px-2"
+            data-tip="Evaluation points"
+            style="color:color-mix(in oklab, var(--color-info) 75%, var(--color-base-content));border:3px solid color-mix(in oklab, var(--color-info) 45%, transparent);background-color:color-mix(in oklab, var(--color-info) 10%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;font-weight:600;"
+          >
+            <span
+              class="w-4 h-4 shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+              >${unsafeHTML(svgIcon(EVAL_SVG))}</span
+            >
+            <span class="ft-badge-label font-semibold opacity-70">Ev.P</span>
+            <span class="font-bold font-mono">${friend.correctionPoints}</span>
+          </span>
+        </span>
       </div>
     </div>
 
@@ -853,34 +830,49 @@ function renderWidget(state: WidgetState) {
         gap: 0.5rem;
       }
 
+      .friends-list .list {
+        gap: 0.5rem;
+        padding: 0.25rem 0 0;
+      }
+
       .friends-list .list-row {
-        padding-block: 0.75rem;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-rows: repeat(4, auto);
+        padding: 0.75rem;
+        grid-template-columns: 3.5rem minmax(0, 1fr);
+        grid-template-rows: repeat(3, auto);
         min-width: 0;
         column-gap: 0.75rem;
         row-gap: 0.25rem;
         align-items: stretch;
+        border: 1px solid
+          color-mix(in oklab, var(--color-base-content) 12%, transparent);
+        border-radius: 0.9rem;
+        background-color: var(--color-base-100);
       }
 
-      .friends-list .list > :not(:last-child).list-row:after {
+      .friends-list .list-row:has([data-ft-delete-col]) {
+        grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+      }
+
+      .friends-list .list-row[class*="bg-base-200"] {
         border-color: color-mix(
           in oklab,
-          var(--color-base-content) 15%,
+          var(--color-primary) 40%,
+          transparent
+        );
+        background-color: color-mix(
+          in oklab,
+          var(--color-primary) 10%,
           transparent
         );
       }
 
-      .friends-list .list-row [data-ft-avatar-col] {
-        grid-column: 1;
-        grid-row: 1 / 4;
-        align-self: center;
+      .friends-list .list > :not(:last-child).list-row:after {
+        display: none;
       }
 
-      .friends-list .list-row [data-ft-level-badge] {
+      .friends-list .list-row [data-ft-avatar-col] {
         grid-column: 1;
-        grid-row: 4;
-        justify-self: center;
+        grid-row: 1 / 3;
         align-self: center;
       }
 
@@ -896,22 +888,65 @@ function renderWidget(state: WidgetState) {
       .friends-list .list-row [data-ft-row="meta"] {
         grid-column: 2;
         grid-row: 2;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.5rem;
       }
 
-      .friends-list .list-row [data-ft-row="stats"] {
-        grid-column: 2;
+      .friends-list .list-row [data-ft-row="meta"] > .badge {
+        flex: 1 0 auto;
+        justify-content: center;
+        max-width: 100%;
+        white-space: nowrap;
+      }
+
+      /* The badge row starts in the first column under the avatar; every
+         badge grows to fill the available line width. */
+      .friends-list .list-row [data-ft-badges] {
+        grid-column: 1 / -1;
         grid-row: 3;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0.375rem 0.5rem;
+        min-width: 0;
       }
 
-      .friends-list .list-row [data-ft-row="level"] {
-        grid-column: 2;
-        grid-row: 4;
-        align-self: center;
+      .friends-list .list-row:has([data-ft-delete-col]) [data-ft-badges] {
+        grid-column: 1 / 3;
+      }
+
+      .friends-list .list-row [data-ft-points] {
+        display: contents;
+      }
+
+      .friends-list .list-row .badge {
+        font-size: 0.875rem;
+      }
+
+      .friends-list .list-row [data-ft-badges] .badge {
+        flex: 1 0 auto;
+        justify-content: center;
+        white-space: nowrap;
+      }
+
+      .friends-list .list-row[data-ft-compact-badges] .ft-badge-label {
+        display: none;
+      }
+
+      .friends-list .list-row [data-ft-level-badge] {
+        flex-direction: row;
+        gap: 0.25rem;
+        line-height: 1.1;
+        white-space: nowrap;
+        width: max-content;
+        padding-inline: 0.5rem;
       }
 
       .friends-list .list-row [data-ft-delete-col] {
         grid-column: 3;
-        grid-row: 1 / 5;
+        grid-row: 1 / 4;
         align-self: center;
       }
 
@@ -933,21 +968,7 @@ function renderWidget(state: WidgetState) {
         }
 
         .friends-list .list {
-          gap: 0;
-        }
-
-        .friends-list .list-row {
-          grid-template-columns: auto minmax(0, 1fr);
-          grid-template-rows: repeat(4, auto);
-        }
-
-        .friends-list .list-row:has([data-ft-delete-col]) {
-          grid-template-columns: auto minmax(0, 1fr) auto;
-        }
-
-        .friends-list .list-row [data-ft-delete-col] {
-          grid-column: 3;
-          grid-row: 1 / 5;
+          gap: 0.5rem;
         }
 
         .friends-list .list-row [data-ft-avatar-col] .w-14 {
@@ -957,8 +978,7 @@ function renderWidget(state: WidgetState) {
       }
 
       @media (max-width: 380px) {
-        .friends-list .list-row .badge-md {
-          font-size: 0.625rem;
+        .friends-list .list-row .badge {
           padding: 0.125rem 0.5rem;
         }
       }
@@ -1023,9 +1043,7 @@ function renderWidget(state: WidgetState) {
 
       <!-- Dropdown (always open, in-flow, sticky header) -->
       <div
-        class="flex-1 flex flex-col bg-base-100 rounded-xl ${emptyState
-          ? "hidden"
-          : ""}"
+        class="flex-1 flex flex-col ${emptyState ? "hidden" : ""}"
         style="position:static;transform:none;inset:auto;width:100%;max-width:none;margin:0;"
       >
         <!-- Friend list + floating actions -->
@@ -1172,15 +1190,48 @@ export function friendsListEmpty(): boolean {
   return visible.length === 0;
 }
 
+let badgeFitFrame = 0;
+
+/**
+ * Drop the Level / Wallet / Ev.P labels on cards whose badge row would wrap
+ * or overflow, so the values stay on one line on narrow screens.
+ */
+function fitFriendBadges(): void {
+  if (badgeFitFrame) cancelAnimationFrame(badgeFitFrame);
+  badgeFitFrame = requestAnimationFrame(() => {
+    badgeFitFrame = 0;
+    const rows = document.querySelectorAll<HTMLElement>(
+      ".friends-feature .friends-list .list-row",
+    );
+    for (const row of rows) row.removeAttribute("data-ft-compact-badges");
+    for (const row of rows) {
+      const badges = row.querySelector<HTMLElement>("[data-ft-badges]");
+      if (!badges) continue;
+      const items = Array.from(badges.querySelectorAll<HTMLElement>(".badge"));
+      if (items.length === 0) continue;
+      const firstTop = items[0].offsetTop;
+      const wrapped = items.some(
+        (item) => Math.abs(item.offsetTop - firstTop) > 1,
+      );
+      const overflows = badges.scrollWidth > badges.clientWidth + 1;
+      if (wrapped || overflows) row.dataset.ftCompactBadges = "";
+    }
+  });
+}
+
 function renderWidgetUI(): void {
   if (!_state) return;
   pendingView = renderWidget(_state);
   pendingBottomBar = renderFriendsBottomBar(_state);
+  fitFriendBadges();
 }
 
 export async function initFriendsFeature(onUpdate: () => void): Promise<void> {
   if (initialized) return;
   initialized = true;
+
+  window.addEventListener("resize", fitFriendBadges);
+  void document.fonts?.ready.then(fitFriendBadges);
 
   const storedSort = localStorage.getItem("FRIENDS_SORT_MODE");
   const sortBy: SortMode = SORT_MODES.includes(storedSort as SortMode)
