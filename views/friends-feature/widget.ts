@@ -12,7 +12,7 @@ import {
 } from "./friends.ts";
 import { loginUrl, getSession } from "../../api.ts";
 import { saveData } from "../../lib/network.ts";
-import { relativeTime } from "../../lib/format.ts";
+import { relativeTimeCompact } from "../../lib/format.ts";
 import { nameTip } from "../../lib/names.ts";
 import {
   clearLongPress,
@@ -42,6 +42,9 @@ import RANKING_SVG from "../../assets/ranking.svg?raw";
 import WALLET_SVG from "../../assets/wallet.svg?raw";
 import EVAL_SVG from "../../assets/eval.svg?raw";
 import ARROW_SHARE_SVG from "../../assets/arrow_share.svg?raw";
+import PLUS_SVG from "../../assets/plus.svg?raw";
+import HISTORY_SVG from "../../assets/rotate-ccw-clock.svg?raw";
+import { openAddFriendDialog } from "./add-friend-dialog.ts";
 
 const MEDALS = ["medal-glow-gold", "medal-glow-silver", "medal-glow-bronze"];
 
@@ -221,8 +224,14 @@ function renderFriendRow(
                 : !friend.isOnline && friend.lastOnlineTimestamp
                   ? html`<span
                       class="badge badge-md gap-1 px-2 font-mono"
+                      data-tip="Last connected"
                       style="color:color-mix(in oklab, var(--color-accent) 75%, var(--color-base-content));border:3px solid color-mix(in oklab, var(--color-accent) 40%, transparent);background-color:color-mix(in oklab, var(--color-accent) 10%, transparent);border-radius:0.75rem;height:auto;padding-block:0.15rem;"
-                      >${relativeTime(friend.lastOnlineTimestamp)}</span
+                      ><span
+                        class="w-4 h-4 shrink-0 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                        >${unsafeHTML(svgIcon(HISTORY_SVG))}</span
+                      >${relativeTimeCompact(
+                        friend.lastOnlineTimestamp,
+                      )}</span
                     >`
                   : "",
             ].filter((part) => part)}
@@ -425,6 +434,7 @@ interface WidgetState {
   onToggleSelect: (login: string) => void;
   onConfirmDelete: () => void;
   onCancelDelete: () => void;
+  onOpenAddFriend: () => void;
   onConnect: () => void;
 }
 
@@ -453,14 +463,15 @@ function renderSortControl(
   primaryColor: string,
   primaryContent: string,
   onChange: (mode: SortMode, dir: SortDir) => void,
+  trailing?: unknown,
 ) {
   return html`
-    <div class="join join-horizontal" data-tip="Sort by">
+    <div class="join join-horizontal w-full" data-tip="Sort by">
       ${SORT_MODES.map(
         (m) => html`
           <button
             type="button"
-            class="btn btn-sm join-item px-0 w-9"
+            class="btn btn-sm join-item flex-1 px-0 min-w-7"
             style="height:2rem;${current === m
               ? `background-color:${primaryColor};border-color:${primaryColor};color:${primaryContent};`
               : ""}"
@@ -488,6 +499,7 @@ function renderSortControl(
           </button>
         `,
       )}
+      ${trailing ?? ""}
     </div>
   `;
 }
@@ -512,10 +524,10 @@ function renderCacheChip(state: WidgetState): unknown {
     >`;
   }
   const stale = age >= STALE_ONLINE_MS;
-  const ago = relativeTime(state.lastFetch);
+  const ago = relativeTimeCompact(state.lastFetch);
   return html`<button
     type="button"
-    class="badge ${stale ? "badge-warning" : "badge-ghost opacity-70"} badge-sm"
+    class="badge badge-warning badge-sm"
     aria-live="polite"
     data-tip="${stale
       ? "Showing cached friends — tap to refresh for live status"
@@ -593,14 +605,31 @@ function renderFriendsBottomBar(state: WidgetState) {
                   >${unsafeHTML(svgIcon(GLOBE_SVG))}</span
                 >
               </button>
-              <div class="flex min-w-0 items-center gap-1">
-                <div class="no-scrollbar flex min-w-0 overflow-x-auto">
+              <div class="flex min-w-0 flex-1 items-center gap-1">
+                <div class="no-scrollbar flex min-w-0 flex-1 overflow-x-auto">
                   ${renderSortControl(
                     state.sortBy,
                     state.sortDir,
                     primaryColor,
                     primaryContent,
                     state.onSortChange,
+                    !state.notConnected &&
+                      !state.needsReconnect &&
+                      !state.deleteMode
+                      ? html`<button
+                          type="button"
+                          class="btn btn-sm join-item flex-1 px-0 min-w-7"
+                          style="height:2rem;"
+                          data-tip="Add friend"
+                          aria-label="Add friend"
+                          @click="${state.onOpenAddFriend}"
+                        >
+                          <span
+                            class="w-5 h-5 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                            >${unsafeHTML(svgIcon(PLUS_SVG))}</span
+                          >
+                        </button>`
+                      : "",
                   )}
                 </div>
               </div>
@@ -1349,6 +1378,19 @@ export async function initFriendsFeature(onUpdate: () => void): Promise<void> {
         _state.selected.push(login);
       }
       emit();
+    },
+    onOpenAddFriend: () => {
+      if (!_state || _state.notConnected || _state.needsReconnect) return;
+      openAddFriendDialog((friend) => {
+        if (!_state) return;
+        _state.friends = [
+          ..._state.friends.filter((f) => f.login !== friend.login),
+          friend,
+        ];
+        _state.lastFetch = Date.now();
+        _state.loadError = false;
+        emit();
+      });
     },
     onConnect: () => {
       window.location.href = loginUrl();

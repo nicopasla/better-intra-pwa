@@ -27,16 +27,16 @@ export function relativeTime(tsMs: number, baseMs: number = Date.now()): string 
   return REL.format(diffSec, "second");
 }
 
-/** Compact "5m"/"3h"/"2d" style for times in the past. */
+/** Compact "5m"/"3h 20m"/"2d" style for times in the past. */
 export function relativeTimeCompact(tsMs: number, baseMs: number = Date.now()): string {
   const sec = Math.max(0, Math.round((baseMs - tsMs) / 1000));
   if (sec < 3) return "now";
   if (sec < 60) return `${sec}s`;
-  const mins = Math.round(sec / 60);
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.round(hours / 24)}d`;
+  const totalMin = Math.round(sec / 60);
+  if (totalMin < 60) return `${totalMin}m`;
+  const totalHours = Math.floor(totalMin / 60);
+  if (totalHours < 24) return `${totalHours}h ${totalMin % 60}m`;
+  return `${Math.floor(totalHours / 24)}d ${totalHours % 24}h`;
 }
 
 const fmtClock = new Intl.DateTimeFormat(LOCALE, {
