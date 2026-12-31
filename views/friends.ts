@@ -1,4 +1,5 @@
 import {
+  fitFriendBadges,
   friendsListEmpty,
   getFriendsView,
   getFriendsBottomBar,
@@ -14,7 +15,10 @@ let started = false;
 
 export function friendsView(): unknown {
   const v = getFriendsView();
-  if (v) return v;
+  if (v) {
+    fitFriendBadges();
+    return v;
+  }
   return rowSkeleton(7);
 }
 

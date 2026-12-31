@@ -50,6 +50,47 @@ const MEDALS = ["medal-glow-gold", "medal-glow-silver", "medal-glow-bronze"];
 
 const showingOriginalAvatars = new Map<string, boolean>();
 
+const TAP_MOVE_TOLERANCE = 12;
+const TAP_SCROLL_TOLERANCE = 6;
+let tapStart: { x: number; y: number; scrollY: number } | null = null;
+let tapMoved = false;
+
+function startFriendTap(ev: PointerEvent): void {
+  tapStart = { x: ev.clientX, y: ev.clientY, scrollY: window.scrollY };
+  tapMoved = false;
+}
+
+function moveFriendTap(ev: PointerEvent): void {
+  if (!tapStart) return;
+  if (
+    Math.hypot(ev.clientX - tapStart.x, ev.clientY - tapStart.y) >
+    TAP_MOVE_TOLERANCE
+  ) {
+    tapMoved = true;
+  }
+}
+
+function endFriendTap(): void {
+  if (
+    tapStart &&
+    Math.abs(window.scrollY - tapStart.scrollY) > TAP_SCROLL_TOLERANCE
+  ) {
+    tapMoved = true;
+  }
+  tapStart = null;
+}
+
+function cancelFriendTap(): void {
+  if (tapStart) tapMoved = true;
+  tapStart = null;
+}
+
+function shouldBlockFriendClick(): boolean {
+  const moved = tapMoved;
+  tapMoved = false;
+  return moved;
+}
+
 function renderFriendRow(
   friend: FriendData,
   rank = -1,
@@ -98,12 +139,12 @@ function renderFriendRow(
           ? html`<div class="avatar ${friend.isOnline ? "avatar-online" : ""}">
               ${showCustom
                 ? html`<div
-                    class="w-14 h-14 rounded-full cursor-pointer ${medalClass}"
+                    class="w-16 h-16 rounded-full cursor-pointer ${medalClass}"
                     style="${avatarImageStyle(currentSrc, friend)}"
                     data-tip="${toggleTitle}"
                     @click="${toggleCustom}"
                   ></div>`
-                : html`<div class="w-14 h-14 rounded-full ${medalClass}">
+                : html`<div class="w-16 h-16 rounded-full ${medalClass}">
                     <img
                       class="skeleton"
                       src="${currentSrc}"
@@ -129,7 +170,7 @@ function renderFriendRow(
                         const container = img.closest(".avatar");
                         if (!container) return;
                         const wrapper =
-                          container.querySelector<HTMLElement>(".w-14");
+                          container.querySelector<HTMLElement>(".w-16");
                         if (!wrapper) return;
                         render(
                           html`<span class="text-base font-bold"
@@ -149,7 +190,7 @@ function renderFriendRow(
                 ? "avatar-online"
                 : ""}"
             >
-              <div class="w-14 h-14 rounded-full ${medalClass}">
+              <div class="w-16 h-16 rounded-full ${medalClass}">
                 <span class="text-base font-bold"
                   >${friend.login[0].toUpperCase()}</span
                 >
@@ -866,7 +907,7 @@ function renderWidget(state: WidgetState) {
 
       .friends-list .list-row {
         padding: 0.75rem;
-        grid-template-columns: 3.5rem minmax(0, 1fr);
+        grid-template-columns: 4rem minmax(0, 1fr);
         grid-template-rows: repeat(3, auto);
         min-width: 0;
         column-gap: 0.75rem;
@@ -879,7 +920,7 @@ function renderWidget(state: WidgetState) {
       }
 
       .friends-list .list-row:has([data-ft-delete-col]) {
-        grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+        grid-template-columns: 4rem minmax(0, 1fr) auto;
       }
 
       .friends-list .list-row[class*="bg-base-200"] {
@@ -998,11 +1039,6 @@ function renderWidget(state: WidgetState) {
 
         .friends-list .list {
           gap: 0.5rem;
-        }
-
-        .friends-list .list-row [data-ft-avatar-col] .w-14 {
-          width: 3rem;
-          height: 3rem;
         }
       }
 
@@ -1140,19 +1176,31 @@ function renderWidget(state: WidgetState) {
                                   )
                                     ? "bg-base-200/50"
                                     : ""}"
-                                  @pointerdown=${(ev: PointerEvent) =>
+                                  @pointerdown=${(ev: PointerEvent) => {
+                                    startFriendTap(ev);
                                     startLongPress(
                                       ev,
                                       () => state.onLongPressDelete(f.login),
                                       1000,
-                                    )}
-                                  @pointermove=${moveLongPress}
-                                  @pointerup=${clearLongPress}
-                                  @pointercancel=${clearLongPress}
+                                    );
+                                  }}
+                                  @pointermove=${(ev: PointerEvent) => {
+                                    moveFriendTap(ev);
+                                    moveLongPress(ev);
+                                  }}
+                                  @pointerup=${() => {
+                                    endFriendTap();
+                                    clearLongPress();
+                                  }}
+                                  @pointercancel=${() => {
+                                    cancelFriendTap();
+                                    clearLongPress();
+                                  }}
                                   @pointerleave=${clearLongPress}
                                   @contextmenu=${(ev: Event) =>
                                     ev.preventDefault()}
                                   @click=${(ev: Event) => {
+                                    if (shouldBlockFriendClick()) return;
                                     if (consumeLongPressClick(ev)) return;
                                     if (state.deleteMode) {
                                       state.onToggleSelect(f.login);
@@ -1225,7 +1273,7 @@ let badgeFitFrame = 0;
  * Drop the Level / Wallet / Ev.P labels on cards whose badge row would wrap
  * or overflow, so the values stay on one line on narrow screens.
  */
-function fitFriendBadges(): void {
+export function fitFriendBadges(): void {
   if (badgeFitFrame) cancelAnimationFrame(badgeFitFrame);
   badgeFitFrame = requestAnimationFrame(() => {
     badgeFitFrame = 0;
